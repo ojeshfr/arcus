@@ -5,10 +5,12 @@ export function parseCsv(input: string, options: { maxRows?: number; maxColumns?
   const maxColumns = options.maxColumns ?? 64;
   const source = input.replace(/^\uFEFF/, "");
   const matrix: string[][] = [];
+  const matrixRowNumbers: number[] = [];
   let row: string[] = [];
   let field = "";
   let quoted = false;
   let i = 0;
+  let line = 1, rowStartLine = 1;
   const commitRow = () => {
     row.push(field);
     field = "";
@@ -16,6 +18,7 @@ export function parseCsv(input: string, options: { maxRows?: number; maxColumns?
       if (matrix.length >= maxRows + 1) throw new Error(`CSV exceeds the ${maxRows.toLocaleString()} row safety limit.`);
       if (row.length > maxColumns) throw new Error(`CSV exceeds the ${maxColumns} column safety limit.`);
       matrix.push(row);
+      matrixRowNumbers.push(rowStartLine);
     }
     row = [];
   };
@@ -24,13 +27,18 @@ export function parseCsv(input: string, options: { maxRows?: number; maxColumns?
     if (quoted) {
       if (char === '"' && source[i + 1] === '"') { field += '"'; i += 2; continue; }
       if (char === '"') { quoted = false; i += 1; continue; }
+      if (char === "\r" || char === "\n") {
+        if (char === "\r" && source[i + 1] === "\n") { field += "\r\n"; i += 2; }
+        else { field += char; i += 1; }
+        line += 1; continue;
+      }
       field += char; i += 1; continue;
     }
     if (char === '"' && field.length === 0) { quoted = true; i += 1; continue; }
     if (char === ",") { row.push(field); field = ""; i += 1; continue; }
     if (char === "\n" || char === "\r") {
       if (char === "\r" && source[i + 1] === "\n") i += 1;
-      commitRow(); i += 1; continue;
+      commitRow(); line += 1; rowStartLine = line; i += 1; continue;
     }
     field += char; i += 1;
   }
@@ -46,7 +54,7 @@ export function parseCsv(input: string, options: { maxRows?: number; maxColumns?
     normalized.add(key);
   }
   const rows = matrix.slice(1).map((values) => Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""])));
-  return { headers, rows, rowNumbers: rows.map((_, index) => index + 2) };
+  return { headers, rows, rowNumbers: matrixRowNumbers.slice(1) };
 }
 
 function protectFormula(value: string) {
