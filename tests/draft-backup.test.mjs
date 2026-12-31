@@ -101,3 +101,40 @@ test("a storage error on the current key does not prevent legacy cleanup", () =>
   assert.doesNotThrow(() => clearActiveDraft("matching", store));
   assert.equal(store.getItem(legacyKey), null);
 });
+
+
+test("stale or malformed current backup cannot erase or hide a valid legacy draft", () => {
+  const key = "arcus-active-workout-v1";
+  const current = {...workout("stale"),startedAt:new Date(Date.now()-19*60*60*1000).toISOString()};
+  for(const bad of [JSON.stringify({version:1,workout:current}),"{bad",JSON.stringify({version:2,workout:workout("invalid")})]){
+    const store=storage();
+    store.setItem(ACTIVE_DRAFT_KEY,bad);
+    store.setItem(key,JSON.stringify({version:1,workout:workout("valid")}));
+    assert.equal(readActiveDraft(store)?.id,"valid");
+    assert.ok(store.getItem(key));
+  }
+});
+
+test("draft read still prefers a valid current backup and isolates key read errors", () => {
+  const key="arcus-active-workout-v1";
+  const store=storage();
+  store.setItem(ACTIVE_DRAFT_KEY,JSON.stringify({version:1,workout:workout("current")}));
+  store.setItem(key,JSON.stringify({version:1,workout:workout("valid")}));
+  assert.equal(readActiveDraft(store)?.id,"current");
+  const read=store.getItem;
+  store.getItem=k=>{if(k===ACTIVE_DRAFT_KEY)throw Error("Blocked");return read(k);};
+  assert.equal(readActiveDraft(store)?.id,"valid");
+});
+
+
+test("completed current record is terminal, and stale deletion failure allows fallback", () => {
+  const key="arcus-active-workout-v1", store=storage();
+  const item=workout("same");
+  store.setItem(key,JSON.stringify({version:1,workout:item}));
+  store.setItem(ACTIVE_DRAFT_KEY,JSON.stringify({version:1,workout:{...item,status:"completed"}}));
+  assert.equal(readActiveDraft(store),null);
+  assert.ok(store.getItem(key));
+  store.setItem(ACTIVE_DRAFT_KEY,JSON.stringify({version:1,workout:{...item,id:"stale",startedAt:new Date(Date.now()-19*60*60*1000).toISOString()}}));
+  store.removeItem=()=>{throw Error("Blocked");};
+  assert.equal(readActiveDraft(store)?.id,"same");
+});
