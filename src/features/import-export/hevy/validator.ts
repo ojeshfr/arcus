@@ -30,8 +30,9 @@ export function mapRow(row: Record<string, string>, headers: string[], rowNumber
   const headerKeys = headers.map(normalizeLabel);
   const unit = headerKeys.some((key) => key.includes("lb")) ? "lb" : headerKeys.some((key) => key.includes("kg")) ? "kg" : "unknown";
   const workoutName = value("workoutName")?.trim() || "Imported workout";
+  const explicitDurationSeconds = parseNumber(value("durationSec"));
   const duration = parseNumber(value("duration"));
-  const durationSeconds = duration === null ? parseNumber(value("seconds")) : duration * (duration < 600 ? 60 : 1);
+  const durationSeconds = duration !== null ? duration * (duration < 600 ? 60 : 1) : explicitDurationSeconds ?? parseNumber(value("seconds"));
   const rpe = parseNumber(value("rpe"));
   if (rpe !== null && (rpe < 0 || rpe > 10)) issues.push({ rowNumber, issue: "RPE must be between 0 and 10.", severity: "error" });
   const rawRir = value("rir")?.trim();

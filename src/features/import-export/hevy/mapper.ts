@@ -5,7 +5,8 @@ import type { ExerciseMatch } from "./types.ts";
 const aliases: Record<string, string[]> = {
   date: ["date", "workout_date", "start_time", "start date", "workout date"],
   workoutName: ["workout_name", "workout", "workout title", "routine name"],
-  duration: ["duration", "workout_duration", "duration_sec", "workout duration"],
+  duration: ["duration", "workout_duration", "workout duration"],
+  durationSec: ["duration_sec"],
   exerciseName: ["exercise_name", "exercise", "exercise title"],
   setIndex: ["set_order", "set_index", "set", "set number"],
   weight: ["weight", "weight_kg", "weight_lb", "weight_lbs", "load"],
