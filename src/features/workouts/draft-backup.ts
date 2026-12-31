@@ -40,12 +40,25 @@ export function writeActiveDraft(workout: WorkoutRecord, storage = browserStorag
 }
 
 export function clearActiveDraft(id: string, storage = browserStorage()): void {
-  try {
-    const draft = readActiveDraft(storage);
-    if (draft?.id === id) storage?.removeItem(ACTIVE_DRAFT_KEY);
-    if (!draft) storage?.removeItem(LEGACY_ACTIVE_DRAFT_KEY);
+  if (!storage) return;
+  for (const key of [ACTIVE_DRAFT_KEY, LEGACY_ACTIVE_DRAFT_KEY]) {
+    try {
+      const text = storage.getItem(key);
+      if (typeof text !== "string" || !text || text.length > MAX_WORKOUT_RECORD_BYTES + 100) continue;
+      const snapshot = JSON.parse(text);
+      if (
+        !snapshot ||
+        typeof snapshot !== "object" ||
+        Array.isArray(snapshot) ||
+        !Object.prototype.hasOwnProperty.call(snapshot, "version") ||
+        snapshot.version !== 1 ||
+        !Object.prototype.hasOwnProperty.call(snapshot, "workout")
+      ) continue;
+      const result = workoutSchema.safeParse(snapshot.workout);
+      if (result.success && result.data.id === id) storage.removeItem(key);
+    }
+    catch { /* Optional emergency storage must not break a committed operation. */ }
   }
-  catch { /* Optional emergency storage must not break a committed operation. */ }
 }
 
 export function selectActiveDraft(active: WorkoutRecord | null, backup: WorkoutRecord | null, persistedBackup: WorkoutRecord | null): WorkoutRecord | null {

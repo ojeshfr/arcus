@@ -48,3 +48,56 @@ test("recovery chooses newest draft and never resurrects a finished workout", ()
   const other=workout("other-draft","2026-10-08T05:17:00.000Z");
   assert.equal(selectActiveDraft(other,old,old),other);
 });
+
+
+test("clearing a legacy-only active draft removes its own stored backup", () => {
+  const store = storage();
+  const legacyKey = "arcus-active-workout-v1";
+  store.setItem(legacyKey, JSON.stringify({version: 1, workout: workout("legacy")}));
+  assert.equal(readActiveDraft(store).id, "legacy");
+  clearActiveDraft("different", store);
+  assert.equal(readActiveDraft(store).id, "legacy");
+  clearActiveDraft("legacy", store);
+  assert.equal(readActiveDraft(store), null);
+  assert.equal(store.getItem(legacyKey), null);
+});
+
+test("clearing one draft preserves a different active draft in either storage key", () => {
+  const legacyKey = "arcus-active-workout-v1";
+  const store = storage();
+  store.setItem(ACTIVE_DRAFT_KEY, JSON.stringify({version:1,workout:workout("current")}));
+  store.setItem(legacyKey, JSON.stringify({version:1,workout:workout("legacy")}));
+  clearActiveDraft("legacy", store);
+  assert.equal(readActiveDraft(store).id, "current");
+  assert.equal(store.getItem(legacyKey), null);
+  store.setItem(legacyKey, JSON.stringify({version:1,workout:workout("legacy")}));
+  clearActiveDraft("current", store);
+  assert.equal(readActiveDraft(store).id, "legacy");
+});
+
+
+test("matching duplicates are cleared independently and malformed records never clear another id", () => {
+  const legacyKey = "arcus-active-workout-v1";
+  const store = storage();
+  const encoded = JSON.stringify({version:1,workout:workout("matching")});
+  store.setItem(ACTIVE_DRAFT_KEY, encoded);
+  store.setItem(legacyKey, encoded);
+  clearActiveDraft("matching", store);
+  assert.equal(store.getItem(ACTIVE_DRAFT_KEY), null);
+  assert.equal(store.getItem(legacyKey), null);
+  store.setItem(ACTIVE_DRAFT_KEY, "malformed");
+  store.setItem(legacyKey, JSON.stringify({version:1,workout:workout("other")}));
+  clearActiveDraft("matching", store);
+  assert.equal(store.getItem(ACTIVE_DRAFT_KEY), "malformed");
+  assert.ok(store.getItem(legacyKey));
+});
+
+test("a storage error on the current key does not prevent legacy cleanup", () => {
+  const legacyKey = "arcus-active-workout-v1";
+  const store = storage();
+  store.setItem(legacyKey, JSON.stringify({version:1,workout:workout("matching")}));
+  const original = store.getItem;
+  store.getItem = key => { if(key === ACTIVE_DRAFT_KEY) throw new Error("Blocked"); return original(key); };
+  assert.doesNotThrow(() => clearActiveDraft("matching", store));
+  assert.equal(store.getItem(legacyKey), null);
+});
