@@ -54,9 +54,10 @@ export function mapRow(row: Record<string, string>, headers: string[], rowNumber
   const startedAt = parseDate(value("date"));
   if (!exerciseName) issues.push({ rowNumber, issue: "Missing exercise name.", severity: "error" });
   if (!startedAt) issues.push({ rowNumber, issue: "Invalid or missing workout date.", severity: "error" });
-  const headerKeys = headers.map(normalizeLabel);
-  const headerUnit = headerKeys.some((key) => key.includes("lb")) ? "lb" : headerKeys.some((key) => key.includes("kg")) ? "kg" : "unknown";
-  const rawWeight = value("weight");
+  const weightColumn = findColumn(headers, "weight");
+  const weightColumnKey = weightColumn ? normalizeLabel(weightColumn) : "";
+  const headerUnit = weightColumnKey.includes("lb") ? "lb" : weightColumnKey.includes("kg") ? "kg" : "unknown";
+  const rawWeight = weightColumn ? row[weightColumn] : undefined;
   const parsedWeight = parseStrictMeasurement(rawWeight, true);
   const weight = parsedWeight?.value ?? null;
   if (rawWeight?.trim() && parsedWeight === null) issues.push({ rowNumber, issue: "Invalid weight.", severity: "error" });
