@@ -1,3 +1,4 @@
+import { comparePrDates } from "./pr-date.ts";
 import { calculateWorkoutTotals, isCardioExercise, type WorkoutExercise, type WorkoutRecord } from "../workouts/model.ts";
 
 export type OneRepMaxMethod = "epley" | "brzycki";
@@ -61,25 +62,6 @@ export function calculateMuscleVolume(workouts: WorkoutRecord[]) {
   return [...totals.entries()].map(([muscle, volume]) => ({ muscle, volume })).sort((a, b) => b.volume - a.volume);
 }
 
-function parsePrDate(value: string | null | undefined): number | null {
-  if (typeof value !== "string") return null;
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i.exec(value.trim());
-  if (!match) return null;
-  const [, year, month, day] = match;
-  const calendar = new Date(0);
-  calendar.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
-  if (calendar.getUTCFullYear() !== Number(year) || calendar.getUTCMonth() !== Number(month) - 1 || calendar.getUTCDate() !== Number(day)) return null;
-  const timestamp = Date.parse(value);
-  return Number.isFinite(timestamp) ? timestamp : null;
-}
-
-function comparePrDates(a: string | null | undefined, b: string | null | undefined, descending = false): number {
-  const left = parsePrDate(a);
-  const right = parsePrDate(b);
-  if (left === null) return right === null ? 0 : 1;
-  if (right === null) return -1;
-  return descending ? right - left : left - right;
-}
 export function findPersonalRecords(workouts: WorkoutRecord[], method: OneRepMaxMethod = "epley") {
   const sorted = [...workouts].sort((a, b) => comparePrDates(a.completedAt ?? a.startedAt, b.completedAt ?? b.startedAt));
   const best = new Map<string, { weight: number; reps: number; oneRepMax: number; workoutId: string; workoutDate: string }>();

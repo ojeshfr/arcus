@@ -25,3 +25,9 @@ test('streak deduplicates same-day workouts and respects local day boundaries', 
 });
 test('plate calculator reports unachievable remainder', () => { assert.deepEqual(calculatePlates(100,20,'metric').plates,[25,15]); assert.equal(calculatePlates(101,20,'metric').remainder,1); });
 test('calculators reject high-rep estimates and bodyweight goal handles losing weight', () => { assert.equal(oneRepMaxes(100,20),null); assert.equal(oneRepMaxes(100,1).average,100); assert.equal(goalProgress({type:'bodyweight',startValue:90,targetValue:80},{bodyMetrics:{weight:85}},[]).percent,50); });
+
+test('typed records preserve earlier PRs across timezone offsets', () => {
+ const make=(id,date,weight)=>({id,completedAt:date,startedAt:date,status:'completed',exercises:[{...exercise(1),sets:[{weight,reps:1,completed:true}]}]});
+ const records=detectRecords([make('later','2026-12-01T06:00:00Z',50),make('earlier','2026-12-01T10:00:00+05:30',40)]);
+ assert.deepEqual(records.map(r=>r.workoutId+':'+r.type),['later:volume','later:1rm','earlier:volume','earlier:1rm']);
+});

@@ -1,3 +1,4 @@
+import { comparePrDates } from "../analytics/pr-date.ts";
 import { isCardioExercise, type WorkoutExercise, type WorkoutRecord } from "../workouts/model.ts";
 import type { ProgressionRule, TrainingGoal, UserProfile, Units } from "../profile/model.ts";
 import { calculatePlates as calculatePlateBreakdown } from "../../lib/plate-calculator.ts";
@@ -64,7 +65,7 @@ export function groupRoundComplete(exercises: WorkoutExercise[], exerciseId: str
 export type TypedRecord = { id: string; exerciseId: string; exerciseName: string; type: "1rm" | "estimated_1rm" | "volume"; value: number; date: string; workoutId: string };
 export function detectRecords(workouts: WorkoutRecord[]): TypedRecord[] {
   const best = new Map<string, number>(); const result: TypedRecord[] = [];
-  for (const workout of [...workouts].filter((w) => w.status === "completed").sort((a,b) => (a.completedAt ?? a.startedAt).localeCompare(b.completedAt ?? b.startedAt))) {
+  for (const workout of [...workouts].filter((w) => w.status === "completed").sort((a,b) => comparePrDates(a.completedAt ?? a.startedAt, b.completedAt ?? b.startedAt))) {
     const byExercise = new Map<string, { name: string; single: number; estimated: number; volume: number }>();
     for (const exercise of workout.exercises) {
       if (isCardioExercise(exercise)) continue;
