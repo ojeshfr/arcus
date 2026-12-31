@@ -31,3 +31,17 @@ test("30-day delta requires an actual baseline observation at least thirty days 
   ]);
   assert.equal(withBaseline.delta30dKg, -1.5);
 });
+
+test("weight trend ignores impossible calendar dates without inventing observations", () => {
+  const invalid = ["2027-13-01","2026-12-32","2026-00-01","2026-01-00","2026-04-31","2026-02-29","1900-02-29","2100-02-29","2026-2-28","2026/02/28","2026-02-28T00:00:00Z","2026-01-01\n"].map(date => ({date,weight:90,unit:"kg"}));
+  assert.deepEqual(buildWeightTrend(invalid), {points:[],latestKg:null,average7dKg:null,delta30dKg:null});
+  const trend=buildWeightTrend([{date:"2026-02-27",weight:80,unit:"kg"},{date:"2026-02-28",weight:79,unit:"kg"},...invalid]);
+  assert.equal(trend.latestKg,79); assert.equal(trend.average7dKg,79.5); assert.equal(trend.points.length,2);
+  for (const date of ["2000-02-29","2024-02-29","2400-02-29"]) {
+    assert.deepEqual(buildWeightTrend([{date,weight:75,unit:"kg"}]).points,[{date,weightKg:75,average7dKg:75}]);
+  }
+});
+test("strict date filtering preserves duplicate-day values and trailing windows",()=>{
+  const logs=[{date:"2026-01-01",weight:200,unit:"lbs"},{date:"2026-01-31",weight:88,unit:"kg"},{date:"2026-01-31",weight:86,unit:"kg"},{date:"2026-02-02",weight:84,unit:"kg"},{date:"2027-13-01",weight:50,unit:"kg"}];
+  const trend=buildWeightTrend(logs,3); assert.equal(trend.points.length,3); assert.deepEqual(trend.points[0],{date:"2026-01-31",weightKg:86,average7dKg:86}); assert.ok(Number.isNaN(trend.points[1].weightKg)); assert.equal(trend.points[1].average7dKg,86); assert.equal(trend.latestKg,84); assert.equal(trend.average7dKg,85); assert.ok(Math.abs(trend.delta30dKg-(84-weightInKg(logs[0])))<1e-9);
+});

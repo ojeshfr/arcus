@@ -2,10 +2,22 @@ export type WeightLog = { date: string; weight: number; unit: "kg" | "lbs"; note
 export type WeightTrendPoint = { date: string; weightKg: number; average7dKg: number | null };
 const KG_PER_LB = 0.45359237;
 
+function isValidCalendarDate(date: string): boolean {
+  if (typeof date !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(0);
+  parsed.setUTCFullYear(year, month - 1, day);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
+
 export function weightInKg(log: WeightLog): number { return log.unit === "lbs" ? log.weight * KG_PER_LB : log.weight; }
 
 export function buildWeightTrend(logs: WeightLog[], days = 90): { points: WeightTrendPoint[]; latestKg: number | null; average7dKg: number | null; delta30dKg: number | null } {
-  const sorted = [...logs].filter((log) => /^\d{4}-\d{2}-\d{2}$/.test(log.date) && Number.isFinite(log.weight) && log.weight > 0).sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = [...logs].filter((log) => isValidCalendarDate(log.date) && Number.isFinite(log.weight) && log.weight > 0).sort((a, b) => a.date.localeCompare(b.date));
   if (!sorted.length) return { points: [], latestKg: null, average7dKg: null, delta30dKg: null };
   const byDate = new Map(sorted.map((log) => [log.date, weightInKg(log)]));
   const today = new Date(`${sorted[sorted.length - 1].date}T00:00:00.000Z`);
