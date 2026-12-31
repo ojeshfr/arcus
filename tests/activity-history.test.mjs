@@ -59,3 +59,15 @@ test("database activity keeps local completed workouts that have not synced", ()
   assert.equal(merged[0].totalVolume, 1000);
   assert.deepEqual(merged[0].workoutIds, ["one", "two"]);
 });
+
+
+test("offset timestamps use the UTC activity year and date", () => {
+  const sessions = [
+    workout("into-year", "2024-12-31T23:30:00-05:00", "Push"),
+    workout("same-day", "2025-01-01T06:00:00Z", "Pull"),
+    workout("out-of-year", "2026-01-01T01:30:00+05:30", "Legs"),
+  ];
+  const days = buildWorkoutActivity(sessions, 2025);
+  assert.deepEqual(days.map(d => [d.date, d.count]), [["2025-01-01", 2], ["2025-12-31", 1]]);
+  assert.equal(calculateStreaks(days, new Date("2025-01-01T12:00:00Z")).totalWorkouts, 2);
+});

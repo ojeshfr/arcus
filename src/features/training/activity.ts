@@ -19,7 +19,7 @@ export type ActivitySummary = {
 };
 
 export function activityDateKey(isoDate: string): string {
-  return isoDate.slice(0, 10);
+  return new Date(isoDate).toISOString().slice(0, 10);
 }
 
 function utcWeekStart(day: string): string {
