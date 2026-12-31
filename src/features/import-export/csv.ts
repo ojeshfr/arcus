@@ -9,6 +9,16 @@ export function parseCsv(input: string, options: { maxRows?: number; maxColumns?
   let field = "";
   let quoted = false;
   let i = 0;
+  const commitRow = () => {
+    row.push(field);
+    field = "";
+    if (row.some((value) => value.trim() !== "")) {
+      if (matrix.length >= maxRows + 1) throw new Error(`CSV exceeds the ${maxRows.toLocaleString()} row safety limit.`);
+      if (row.length > maxColumns) throw new Error(`CSV exceeds the ${maxColumns} column safety limit.`);
+      matrix.push(row);
+    }
+    row = [];
+  };
   while (i < source.length) {
     const char = source[i];
     if (quoted) {
@@ -19,16 +29,13 @@ export function parseCsv(input: string, options: { maxRows?: number; maxColumns?
     if (char === '"' && field.length === 0) { quoted = true; i += 1; continue; }
     if (char === ",") { row.push(field); field = ""; i += 1; continue; }
     if (char === "\n" || char === "\r") {
-      row.push(field); field = "";
       if (char === "\r" && source[i + 1] === "\n") i += 1;
-      if (row.some((value) => value.trim() !== "")) matrix.push(row);
-      if (matrix.length > maxRows + 1) throw new Error(`CSV exceeds the ${maxRows.toLocaleString()} row safety limit.`);
-      row = []; i += 1; continue;
+      commitRow(); i += 1; continue;
     }
     field += char; i += 1;
   }
   if (quoted) throw new Error("CSV contains an unclosed quoted field.");
-  if (field.length || row.length) { row.push(field); if (row.some((value) => value.trim() !== "")) matrix.push(row); }
+  if (field.length || row.length) commitRow();
   if (matrix.length < 2) throw new Error("CSV must contain a header row and at least one data row.");
   const headers = matrix[0].map((header, index) => header.trim() || `Column ${index + 1}`);
   if (headers.length > maxColumns) throw new Error(`CSV exceeds the ${maxColumns} column safety limit.`);
