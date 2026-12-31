@@ -21,6 +21,26 @@ function parseStrictMeasurement(value: string | undefined, allowUnits = false, i
   return {value: parsed, unit: rawUnit ? (rawUnit === "kg" ? "kg" : "lb") : null};
 }
 
+const DURATION_NUMBER = String.raw`(?:\d+(?:[.,]\d+)?|[.,]\d+)`;
+const DURATION_TEXT = new RegExp(String.raw`^(?:(${DURATION_NUMBER})\s*h(?:ours?|rs?)?(?:\s*,\s+|\s+|(?=\d)|$))?(?:(${DURATION_NUMBER})\s*m(?:in(?:utes?|s)?)?(?:\s*,\s+|\s+|(?=\d)|$))?(?:(${DURATION_NUMBER})\s*s(?:ec(?:onds?|s)?)?)?$`, "i");
+function parseWorkoutDuration(value: string): number | null {
+  const text = value.trim();
+  if (text.includes(":")) {
+    const hms = /^(\d+):(\d{2}):(\d{2})$/.exec(text);
+    const ms = /^(\d+):(\d{2})$/.exec(text);
+    if (hms && Number(hms[2]) < 60 && Number(hms[3]) < 60) return Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3]);
+    if (ms && Number(ms[2]) < 60) return Number(ms[1]) * 60 + Number(ms[2]);
+    return null;
+  }
+  const units = DURATION_TEXT.exec(text);
+  if (units && units.slice(1).some((part) => part !== undefined)) {
+    const number = (part: string | undefined) => Number((part ?? "0").replace(",", "."));
+    return number(units[1]) * 3600 + number(units[2]) * 60 + number(units[3]);
+  }
+  const amount = parseStrictMeasurement(text)?.value;
+  return amount === undefined ? null : amount * (amount < 600 ? 60 : 1);
+}
+
 function parseDate(value: string | undefined) {
   if (!value?.trim()) return null;
   const parsed = new Date(value);
@@ -47,9 +67,12 @@ export function mapRow(row: Record<string, string>, headers: string[], rowNumber
   const reps = parsedReps?.value ?? null;
   if (rawReps?.trim() && parsedReps === null) issues.push({ rowNumber, issue: "Invalid reps.", severity: "error" });
   const workoutName = value("workoutName")?.trim() || "Imported workout";
-  const explicitDurationSeconds = parseNumber(value("durationSec"));
-  const duration = parseNumber(value("duration"));
-  const durationSeconds = duration !== null ? duration * (duration < 600 ? 60 : 1) : explicitDurationSeconds ?? parseNumber(value("seconds"));
+  const rawWorkoutDuration = value("duration")?.trim();
+  const rawSeconds = value("durationSec")?.trim() || value("seconds")?.trim();
+  const durationSeconds = rawWorkoutDuration ? parseWorkoutDuration(rawWorkoutDuration) : (rawSeconds ? parseStrictMeasurement(rawSeconds)?.value ?? null : null);
+  if ((rawWorkoutDuration || rawSeconds) && (durationSeconds === null || !Number.isFinite(durationSeconds) || (startedAt !== null && !Number.isFinite(new Date(Date.parse(startedAt) + durationSeconds * 1000).getTime())))) {
+    issues.push({ rowNumber, issue: "Invalid workout duration.", severity: "error" });
+  }
   const rawRpe = value("rpe");
   const parsedRpe = parseStrictMeasurement(rawRpe);
   const rpe = parsedRpe?.value ?? null;
