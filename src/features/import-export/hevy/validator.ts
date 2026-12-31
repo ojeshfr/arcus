@@ -50,8 +50,11 @@ export function mapRow(row: Record<string, string>, headers: string[], rowNumber
   const explicitDurationSeconds = parseNumber(value("durationSec"));
   const duration = parseNumber(value("duration"));
   const durationSeconds = duration !== null ? duration * (duration < 600 ? 60 : 1) : explicitDurationSeconds ?? parseNumber(value("seconds"));
-  const rpe = parseNumber(value("rpe"));
-  if (rpe !== null && (rpe < 0 || rpe > 10)) issues.push({ rowNumber, issue: "RPE must be between 0 and 10.", severity: "error" });
+  const rawRpe = value("rpe");
+  const parsedRpe = parseStrictMeasurement(rawRpe);
+  const rpe = parsedRpe?.value ?? null;
+  if (rawRpe?.trim() && parsedRpe === null) issues.push({ rowNumber, issue: "Invalid RPE.", severity: "error" });
+  else if (rpe !== null && (rpe < 0 || rpe > 10)) issues.push({ rowNumber, issue: "RPE must be between 0 and 10.", severity: "error" });
   const rawRir = value("rir")?.trim();
   const rir = rawRir && /^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(rawRir) ? Number(rawRir.replace(",", ".")) : null;
   if (rawRir && (rir === null || !Number.isFinite(rir))) issues.push({ rowNumber, issue: "Invalid RIR.", severity: "error" });
