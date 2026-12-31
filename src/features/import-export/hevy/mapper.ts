@@ -31,10 +31,11 @@ export function detectFormat(headers: string[]): "hevy" | "strong" | "generic" {
 
 export function matchExercise(sourceName: string, catalog: Exercise[]): ExerciseMatch {
   const normalized = normalizeExerciseName(sourceName);
+  if (!normalized) return { sourceName, status: "unknown", candidates: [] };
   const exact = catalog.filter((item) => normalizeExerciseName(item.name) === normalized);
   if (exact.length === 1) return { sourceName, status: "matched", exercise: exact[0], candidates: exact };
   const alias = catalog.filter((item) => item.aliases.some((value) => normalizeExerciseName(value) === normalized));
   if (alias.length === 1) return { sourceName, status: "matched", exercise: alias[0], candidates: alias };
-  const candidates = catalog.filter((item) => normalizeExerciseName(item.name).includes(normalized) || normalized.includes(normalizeExerciseName(item.name))).slice(0, 5);
+  const candidates = catalog.filter((item) => { const name = normalizeExerciseName(item.name); return name !== "" && (name.includes(normalized) || normalized.includes(name)); }).slice(0, 5);
   return { sourceName, status: candidates.length ? "ambiguous" : "unknown", candidates };
 }
