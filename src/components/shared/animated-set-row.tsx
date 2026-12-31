@@ -40,14 +40,14 @@ export function AnimatedSetRow({ children, className, onDelete, onDuplicate, del
     exit={{ height: 0, opacity: 0 }}
     transition={reduced ? { duration: 0 } : { height: spring, y: spring, opacity: { duration: .16 } }}
     onAnimationStart={() => setAnimating(true)} onAnimationComplete={() => setAnimating(false)}
-    style={{ overflow: animating || !present ? "hidden" : "visible" }}>
+    className={styles.row} data-overflow={animating || !present ? "hidden" : "visible"}>
     <div className={styles.track} data-swipe-row style={{ overflow: dragging || revealed || !present ? "hidden" : "visible" }}>
       {onDuplicate && <div className={styles.duplicate} data-armed={armed === "duplicate"} aria-hidden="true"><Copy/><span>{armed === "duplicate" ? "Release to copy" : "Duplicate"}</span></div>}
       {onDelete && <div className={styles.delete} data-armed={armed === "delete"} aria-hidden="true"><Trash2/><span>{armed === "delete" ? "Release to delete" : "Delete"}</span></div>}
       <motion.div className={styles.front} data-swipe-content role="group" aria-label={deleteLabel}
         drag={(onDelete || onDuplicate) && present ? "x" : false} dragListener={false} dragControls={controls}
         dragConstraints={{ left: onDelete ? -SWIPE_DELETE_LIMIT : 0, right: onDuplicate ? SWIPE_DUPLICATE_LIMIT : 0 }} dragElastic={0} dragMomentum={false} dragDirectionLock
-        style={{ x, touchAction: "pan-y" }}
+        style={{ x }}
         onPointerDown={event => {
           if ((!onDelete && !onDuplicate) || !present || deleted.current || event.button !== 0 || !event.isPrimary) return;
           if (event.target instanceof Element && event.target.closest("input,button,select,textarea,summary,a,[role=button],[contenteditable=true]")) return;
