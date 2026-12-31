@@ -20,3 +20,10 @@ test("fatigue windows use the requested 24, 48, and 72 hour boundaries", () => {
   assert.equal(getMuscleFatigue(72), "fresh");
   assert.equal(getMuscleFatigue(null), "fresh");
 });
+
+test('custom exercises cannot resolve inherited object keys as muscle targets', () => {
+  const sample={id:'constructor',muscle:'constructor',pattern:'',primaryMuscles:[],secondaryMuscles:['constructor','chest']};
+  assert.deepEqual(getExerciseMuscleTargets(sample),{primary:null,secondary:['chest']});
+  assert.deepEqual(getExerciseMuscleTargets({...sample,muscle:'compound',secondaryMuscles:[]}),{primary:null,secondary:[]});
+  assert.deepEqual(getExerciseMuscleTargets({...sample,id:'power-clean',muscle:'compound',secondaryMuscles:[]}),{primary:'quads',secondary:[]});
+});
