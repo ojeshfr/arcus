@@ -19,12 +19,15 @@ export function buildImportedWorkouts(analysis: HevyAnalysis, catalog: Exercise[
       workout = { id: crypto.randomUUID(), name: row.workoutName, startedAt: row.startedAt, completedAt, status: "completed", exercises: [], notes: row.workoutNotes, restUntil: null, syncStatus: "pending", updatedAt: new Date().toISOString(), importSource: analysis.format === "generic" ? "generic" : "hevy", importBatchId: batchId, sourceFingerprint: `${analysis.fileHash}:${groupKey}` };
       groups.set(groupKey, workout);
     }
-    const match = analysis.matches.find((item) => normalizeExerciseName(item.sourceName) === normalizeExerciseName(row.exerciseName));
-    const mapped = mapping[row.exerciseName] && mapping[row.exerciseName] !== "custom" ? catalog.find((item) => item.id === mapping[row.exerciseName]) : undefined;
-    const exercise = mapped ?? match?.exercise ?? catalog.find((item) => normalizeExerciseName(item.name) === normalizeExerciseName(row.exerciseName));
-    let target = workout.exercises.find((item) => item.exerciseId === exercise?.id || item.name === row.exerciseName);
+    const explicitMapping = Object.prototype.hasOwnProperty.call(mapping, row.exerciseName) ? mapping[row.exerciseName] : undefined;
+    const isCustom = explicitMapping === "custom";
+    const match = isCustom ? undefined : analysis.matches.find((item) => normalizeExerciseName(item.sourceName) === normalizeExerciseName(row.exerciseName));
+    const mapped = explicitMapping && !isCustom ? catalog.find((item) => item.id === explicitMapping) : undefined;
+    const exercise = isCustom ? undefined : (mapped ?? match?.exercise ?? catalog.find((item) => normalizeExerciseName(item.name) === normalizeExerciseName(row.exerciseName)));
+    const exerciseId = exercise?.id ?? `imported-${normalizeExerciseName(row.exerciseName).replaceAll(" ", "-")}`;
+    let target = workout.exercises.find((item) => item.exerciseId === exerciseId && (exercise || item.name === row.exerciseName));
     if (!target) {
-      target = { id: crypto.randomUUID(), exerciseId: exercise?.id ?? `imported-${normalizeExerciseName(row.exerciseName).replaceAll(" ", "-")}`, name: exercise?.name ?? row.exerciseName, muscle: exercise?.muscle ?? "Imported", equipment: exercise?.equipment ?? "Unknown", restSeconds: exercise?.restSeconds ?? 90, sets: [] };
+      target = { id: crypto.randomUUID(), exerciseId, name: exercise?.name ?? row.exerciseName, muscle: exercise?.muscle ?? "Imported", equipment: exercise?.equipment ?? "Unknown", restSeconds: exercise?.restSeconds ?? 90, sets: [] };
       workout.exercises.push(target);
     }
     const weight = row.weight === null ? null : (row.unit === "lb" || (row.unit === "unknown" && unitOverride === "lb") ? Number((row.weight * 0.45359237).toFixed(3)) : row.weight);
