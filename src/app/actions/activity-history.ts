@@ -81,7 +81,7 @@ export async function getUserWorkoutHistory(userId: string, year: number): Promi
                  from exercise_workout group by activity_date, exercise_id) exercise_day
         group by activity_date
      )
-     select d.date, d.count, coalesce(v.total_volume, 0) as total_volume, d.titles,
+     select d.date, d.count, coalesce(v.total_volume, 0) as total_volume, d.titles, d.workout_ids,
             coalesce(r.exercise_records, '[]'::jsonb) as exercise_records
        from daily_workouts d
        left join daily_volume v using (date)
