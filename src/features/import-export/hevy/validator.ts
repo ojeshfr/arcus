@@ -8,6 +8,19 @@ function parseNumber(value: string | undefined) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+type MeasurementUnit = "kg" | "lb";
+function parseStrictMeasurement(value: string | undefined, allowUnits = false, integerOnly = false): {value: number; unit: MeasurementUnit | null} | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  const match = /^(\d+(?:[.,]\d+)?|[.,]\d+)(?:\s*(kg|lbs?))?$/i.exec(trimmed);
+  if (!match) return null;
+  const rawUnit = match[2]?.toLowerCase();
+  if (rawUnit && !allowUnits) return null;
+  const parsed = Number(match[1].replace(",", "."));
+  if (!Number.isFinite(parsed) || parsed < 0 || (integerOnly && !Number.isSafeInteger(parsed))) return null;
+  return {value: parsed, unit: rawUnit ? (rawUnit === "kg" ? "kg" : "lb") : null};
+}
+
 function parseDate(value: string | undefined) {
   if (!value?.trim()) return null;
   const parsed = new Date(value);
@@ -21,14 +34,18 @@ export function mapRow(row: Record<string, string>, headers: string[], rowNumber
   const startedAt = parseDate(value("date"));
   if (!exerciseName) issues.push({ rowNumber, issue: "Missing exercise name.", severity: "error" });
   if (!startedAt) issues.push({ rowNumber, issue: "Invalid or missing workout date.", severity: "error" });
-  const rawWeight = value("weight");
-  const weight = parseNumber(rawWeight);
-  if (rawWeight?.trim() && weight === null) issues.push({ rowNumber, issue: "Invalid weight.", severity: "error" });
-  const rawReps = value("reps");
-  const reps = parseNumber(rawReps);
-  if (rawReps?.trim() && (reps === null || !Number.isInteger(reps) || reps < 0)) issues.push({ rowNumber, issue: "Invalid reps.", severity: "error" });
   const headerKeys = headers.map(normalizeLabel);
-  const unit = headerKeys.some((key) => key.includes("lb")) ? "lb" : headerKeys.some((key) => key.includes("kg")) ? "kg" : "unknown";
+  const headerUnit = headerKeys.some((key) => key.includes("lb")) ? "lb" : headerKeys.some((key) => key.includes("kg")) ? "kg" : "unknown";
+  const rawWeight = value("weight");
+  const parsedWeight = parseStrictMeasurement(rawWeight, true);
+  const weight = parsedWeight?.value ?? null;
+  if (rawWeight?.trim() && parsedWeight === null) issues.push({ rowNumber, issue: "Invalid weight.", severity: "error" });
+  else if (parsedWeight?.unit && headerUnit !== "unknown" && parsedWeight.unit !== headerUnit) issues.push({ rowNumber, issue: "Invalid weight: unit conflicts with header.", severity: "error" });
+  const unit = parsedWeight?.unit ?? headerUnit;
+  const rawReps = value("reps");
+  const parsedReps = parseStrictMeasurement(rawReps, false, true);
+  const reps = parsedReps?.value ?? null;
+  if (rawReps?.trim() && parsedReps === null) issues.push({ rowNumber, issue: "Invalid reps.", severity: "error" });
   const workoutName = value("workoutName")?.trim() || "Imported workout";
   const explicitDurationSeconds = parseNumber(value("durationSec"));
   const duration = parseNumber(value("duration"));
