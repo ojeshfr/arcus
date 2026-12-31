@@ -14,7 +14,8 @@ const aliases: Record<string, string[]> = {
   seconds: ["seconds", "duration_sec", "time_seconds"],
   notes: ["notes", "set_notes", "exercise_notes"],
   workoutNotes: ["workout_notes", "session_notes"],
-  rpe: ["rpe", "rir"],
+  rpe: ["rpe"],
+  rir: ["rir"],
 };
 
 export function findColumn(headers: string[], field: keyof typeof aliases) {

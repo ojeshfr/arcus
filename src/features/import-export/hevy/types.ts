@@ -11,6 +11,7 @@ export type HevyRow = {
   weight: number | null;
   reps: number | null;
   rpe: number | null;
+  rir?: number | null;
   notes: string;
   workoutNotes: string;
   unit: "kg" | "lb" | "unknown";

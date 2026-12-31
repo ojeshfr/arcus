@@ -34,6 +34,10 @@ export function mapRow(row: Record<string, string>, headers: string[], rowNumber
   const durationSeconds = duration === null ? parseNumber(value("seconds")) : duration * (duration < 600 ? 60 : 1);
   const rpe = parseNumber(value("rpe"));
   if (rpe !== null && (rpe < 0 || rpe > 10)) issues.push({ rowNumber, issue: "RPE must be between 0 and 10.", severity: "error" });
+  const rawRir = value("rir")?.trim();
+  const rir = rawRir && /^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(rawRir) ? Number(rawRir.replace(",", ".")) : null;
+  if (rawRir && (rir === null || !Number.isFinite(rir))) issues.push({ rowNumber, issue: "Invalid RIR.", severity: "error" });
+  else if (rir !== null && (rir < 0 || rir > 5)) issues.push({ rowNumber, issue: "RIR must be between 0 and 5.", severity: "error" });
   if (!startedAt || !exerciseName || issues.some((item) => item.severity === "error")) return { row: null, issues };
-  return { row: { rowNumber, workoutName, startedAt, durationSeconds, exerciseName, setIndex: Math.max(0, Math.floor(parseNumber(value("setIndex")) ?? 0)), weight, reps, rpe, notes: value("notes")?.trim() ?? "", workoutNotes: value("workoutNotes")?.trim() ?? "", unit }, issues };
+  return { row: { rowNumber, workoutName, startedAt, durationSeconds, exerciseName, setIndex: Math.max(0, Math.floor(parseNumber(value("setIndex")) ?? 0)), weight, reps, rpe, rir, notes: value("notes")?.trim() ?? "", workoutNotes: value("workoutNotes")?.trim() ?? "", unit }, issues };
 }

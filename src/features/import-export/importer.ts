@@ -28,7 +28,7 @@ export function buildImportedWorkouts(analysis: HevyAnalysis, catalog: Exercise[
       workout.exercises.push(target);
     }
     const weight = row.weight === null ? null : (row.unit === "lb" || (row.unit === "unknown" && unitOverride === "lb") ? Number((row.weight * 0.45359237).toFixed(3)) : row.weight);
-    target.sets.push({ id: crypto.randomUUID(), index: target.sets.length, weight, reps: row.reps, rpe: row.rpe, completed: true, completedAt: row.startedAt, setType: "working" });
+    target.sets.push({ id: crypto.randomUUID(), index: target.sets.length, weight, reps: row.reps, rpe: row.rpe, ...(row.rir !== undefined && row.rir !== null ? { rir: row.rir } : {}), completed: true, completedAt: row.startedAt, setType: "working" });
   }
   const fresh = [...groups.values()].filter((workout) => !existing.some((item) => item.sourceFingerprint && item.sourceFingerprint === workout.sourceFingerprint));
   const importedSets = fresh.reduce((sum, workout) => sum + workout.exercises.reduce((inner, exercise) => inner + exercise.sets.length, 0), 0);
