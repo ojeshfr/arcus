@@ -25,3 +25,10 @@ test("invalid durations and targets are rejected", () => {
   assert.throws(() => calculateReadiness(-1, 2, false), RangeError);
   assert.throws(() => calculateReadiness(400, 2, false, 0), RangeError);
 });
+
+test("invalid runtime sleep qualities cannot produce NaN scores", () => {
+  for (const value of [0, 4, -1, 1.5, NaN, Infinity, "2", true, null, undefined, [2], "toString"]) {
+    assert.throws(() => calculateReadiness(480, value, false), {name: "RangeError", message: "Sleep quality rating must be 1, 2, or 3."});
+  }
+  for (const [rating, score] of [[1, 70], [2, 85], [3, 100]]) assert.equal(calculateReadiness(480, rating, false).score, score);
+});

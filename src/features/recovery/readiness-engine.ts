@@ -21,6 +21,7 @@ export function calculateReadiness(
 ): ReadinessResult {
   if (!Number.isFinite(durationMinutes) || durationMinutes < 0) throw new RangeError("Sleep duration must be a non-negative number.");
   if (!Number.isFinite(targetMinutes) || targetMinutes <= 0) throw new RangeError("Target sleep duration must be positive.");
+  if (!Number.isInteger(qualityRating) || qualityRating < 1 || qualityRating > 3) throw new RangeError("Sleep quality rating must be 1, 2, or 3.");
 
   const durationPoints = Math.min(1, durationMinutes / targetMinutes) * 60;
   const fatigueAdjustment = heavyTrainingYesterday && durationMinutes < 420 ? 10 : 0;
