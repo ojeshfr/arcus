@@ -8,12 +8,13 @@ export function parseCsv(input: string, options: { maxRows?: number; maxColumns?
   const matrixRowNumbers: number[] = [];
   let row: string[] = [];
   let field = "";
-  let quoted = false;
+  let state: "start" | "unquoted" | "quoted" | "afterQuote" = "start";
   let i = 0;
   let line = 1, rowStartLine = 1;
   const commitRow = () => {
     row.push(field);
     field = "";
+    state = "start";
     if (row.some((value) => value.trim() !== "")) {
       if (matrix.length >= maxRows + 1) throw new Error(`CSV exceeds the ${maxRows.toLocaleString()} row safety limit.`);
       if (row.length > maxColumns) throw new Error(`CSV exceeds the ${maxColumns} column safety limit.`);
@@ -24,9 +25,9 @@ export function parseCsv(input: string, options: { maxRows?: number; maxColumns?
   };
   while (i < source.length) {
     const char = source[i];
-    if (quoted) {
+    if (state === "quoted") {
       if (char === '"' && source[i + 1] === '"') { field += '"'; i += 2; continue; }
-      if (char === '"') { quoted = false; i += 1; continue; }
+      if (char === '"') { state = "afterQuote"; i += 1; continue; }
       if (char === "\r" || char === "\n") {
         if (char === "\r" && source[i + 1] === "\n") { field += "\r\n"; i += 2; }
         else { field += char; i += 1; }
@@ -34,15 +35,19 @@ export function parseCsv(input: string, options: { maxRows?: number; maxColumns?
       }
       field += char; i += 1; continue;
     }
-    if (char === '"' && field.length === 0) { quoted = true; i += 1; continue; }
-    if (char === ",") { row.push(field); field = ""; i += 1; continue; }
+    if (char === ",") { row.push(field); field = ""; state = "start"; i += 1; continue; }
     if (char === "\n" || char === "\r") {
       if (char === "\r" && source[i + 1] === "\n") i += 1;
       commitRow(); line += 1; rowStartLine = line; i += 1; continue;
     }
-    field += char; i += 1;
+    if (state === "afterQuote") throw new Error(`CSV contains unexpected data after a closing quote on line ${line}.`);
+    if (char === '"') {
+      if (state === "start") { state = "quoted"; i += 1; continue; }
+      throw new Error(`CSV contains an unescaped quote in an unquoted field on line ${line}.`);
+    }
+    field += char; state = "unquoted"; i += 1;
   }
-  if (quoted) throw new Error("CSV contains an unclosed quoted field.");
+  if (state === "quoted") throw new Error("CSV contains an unclosed quoted field.");
   if (field.length || row.length) commitRow();
   if (matrix.length < 2) throw new Error("CSV must contain a header row and at least one data row.");
   const headers = matrix[0].map((header, index) => header.trim() || `Column ${index + 1}`);
