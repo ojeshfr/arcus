@@ -18,7 +18,7 @@ export function muscleRecovery(
   now = new Date(),
   recoveryHours = 48,
 ): MuscleRecovery[] {
-  const muscles = new Map<string, { lastTrainedAt: number; sets: number }>();
+  const muscles = new Map<string, { muscle: string; lastTrainedAt: number; sets: number }>();
   const weekAgo = now.getTime() - 7 * 24 * 60 * 60 * 1000;
 
   for (const workout of workouts) {
@@ -33,18 +33,19 @@ export function muscleRecovery(
       if (!times.length) continue;
 
       const latest = Math.max(...times);
-      const current = muscles.get(muscle) ?? { lastTrainedAt: 0, sets: 0 };
+      const key = muscle.toLowerCase();
+      const current = muscles.get(key) ?? { muscle, lastTrainedAt: 0, sets: 0 };
       current.lastTrainedAt = Math.max(current.lastTrainedAt, latest);
       current.sets += times.filter((time) => time >= weekAgo && time <= now.getTime()).length;
-      muscles.set(muscle, current);
+      muscles.set(key, current);
     }
   }
 
-  return [...muscles.entries()]
-    .map(([muscle, item]) => {
+  return [...muscles.values()]
+    .map((item) => {
       const hours = Math.max(0, (now.getTime() - item.lastTrainedAt) / 3_600_000);
       return {
-        muscle,
+        muscle: item.muscle,
         lastTrainedAt: new Date(item.lastTrainedAt).toISOString(),
         hoursSinceTraining: Math.round(hours),
         workingSetsLast7Days: item.sets,
