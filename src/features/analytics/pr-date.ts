@@ -1,4 +1,4 @@
-function parsePrDate(value: string | null | undefined): number | null {
+export function parsePrDate(value: string | null | undefined): number | null {
   if (typeof value !== "string") return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i.exec(value.trim());
   if (!match) return null;

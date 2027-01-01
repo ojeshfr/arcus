@@ -66,3 +66,26 @@ test("four calendar weeks preserve zero weeks and working volume while honoring 
   assert.deepEqual(sundayWeeks.map(week => week.volume), [0, 0, 0, 640]);
   assert.equal(mondayWeeks.reduce((sum, week) => sum + week.sessions, 0), 1);
 });
+
+
+test("strength options and trends reject bare and impossible calendar dates", () => {
+  const malformed = ["1", "2026", "2026-02-29", "2026-02-29T10:00:00Z", "2026-04-31", "1900-02-29"];
+  for (const date of malformed) {
+    const list = [workout("bad", date, [exercise([set(100, 1)])])];
+    assert.deepEqual(strengthExerciseOptions(list), [], date);
+    assert.deepEqual(buildExerciseTrend(list, "bench"), [], date);
+  }
+});
+
+test("strict chart dates retain valid epoch, leap day and equal-instant offset order", () => {
+  const valid = [
+    ["b", "2026-05-01T00:00:00Z"], ["a", "2026-05-01T02:00:00+02:00"],
+    ["epoch", "1970-01-01T00:00:00Z"], ["pre", "1969-12-31T23:59:59Z"],
+    ["leap", "2024-02-29T12:00:00Z"], ["earlier", "2026-05-01T01:00:00+02:00"]
+  ];
+  const rows = valid.map(([id,date])=>workout(id,date,[exercise([set(80,1)])]));
+  const points = buildExerciseTrend(rows,"bench");
+  assert.deepEqual(points.map(p=>p.id),["pre","epoch","leap","earlier","a","b"]);
+  assert.deepEqual(points.map(p=>p.date),[valid[3][1],valid[2][1],valid[4][1],valid[5][1],valid[1][1],valid[0][1]]);
+  assert.deepEqual(strengthExerciseOptions(rows),[{id:"bench",name:"Bench Press"}]);
+});
