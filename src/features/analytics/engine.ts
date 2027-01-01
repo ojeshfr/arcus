@@ -98,7 +98,10 @@ export function recommendNextLoad(exercise: WorkoutExercise, targetRepMax = exer
   if (exercise.targetProgressionMethod === "percentage") return { load: null, reason: `Use ${exercise.targetProgressionValue ?? 80}% of your training max, then adjust by feel.` };
   if (exercise.targetProgressionMethod === "rpe") {
     const targetRpe = exercise.targetProgressionValue ?? 8;
-    const rpeSets = sets.filter((set) => set.rpe !== null);
+    const rpeSets = sets.filter((set) => typeof set.rpe === "number" && Number.isFinite(set.rpe) && set.rpe >= 0 && set.rpe <= 10);
+    if (rpeSets.length !== sets.length) {
+      return { load: topLoad, reason: `Keep ${topLoad} kg and record a valid RPE (0-10) on each completed working set.` };
+    }
     const averageRpe = rpeSets.reduce((sum, set) => sum + (set.rpe ?? 0), 0) / Math.max(1, rpeSets.length);
     if (sets.every((set) => (set.reps ?? 0) >= targetRepMax) && averageRpe > 0 && averageRpe <= targetRpe) {
       const next = Math.ceil((topLoad + increment) / increment) * increment;
