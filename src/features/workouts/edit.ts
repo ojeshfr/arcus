@@ -61,7 +61,18 @@ export function prepareCompletedWorkoutEdit(
     throw new Error("Complete at least one set before saving.");
   }
 
-  const completedAt = new Date(start + timing.durationSeconds * 1000).toISOString();
+  const parseValidTimestamp = (value: unknown): number | null => {
+    if (typeof value !== "string") return null;
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) && workoutSchema.shape.startedAt.safeParse(value).success
+      ? parsed
+      : null;
+  };
+  const end = start + timing.durationSeconds * 1000;
+  const completedAt = new Date(end).toISOString();
+  const originalStart = parseValidTimestamp(draft.startedAt);
+  const originalEnd = parseValidTimestamp(draft.completedAt);
+  const timingChanged = originalStart !== start || originalEnd !== end;
   const edited = structuredClone(draft);
   edited.name = edited.name.trim();
   edited.location = edited.location?.trim();
@@ -85,6 +96,16 @@ export function prepareCompletedWorkoutEdit(
       set.index = index;
       if (!set.completed) set.completedAt = null;
       else if (!set.completedAt) set.completedAt = completedAt;
+      else if (timingChanged) {
+        const originalSetTime = parseValidTimestamp(set.completedAt);
+        if (originalSetTime !== null) {
+          const shiftedSetTime = originalStart !== null
+            ? start + (originalSetTime - originalStart)
+            : originalSetTime;
+          const clampedSetTime = Math.min(end, Math.max(start, shiftedSetTime));
+          if (clampedSetTime !== originalSetTime) set.completedAt = new Date(clampedSetTime).toISOString();
+        }
+      }
 
       // A timed/distance set can also carry strength values, which remain intact.
       if (set.completed && isCardioExercise(exercise) && !(typeof set.distanceKm === "number" && set.distanceKm > 0) && !(typeof set.durationSeconds === "number" && set.durationSeconds > 0)) {

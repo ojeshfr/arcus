@@ -180,3 +180,39 @@ test("large workouts are checked against serialized UTF-8 bytes before sync", ()
   assert.ok(JSON.stringify(workout).length < 900000);
   assert.throws(() => prepareCompletedWorkoutEdit(workout, { startedAt: start, durationSeconds: 4200 }, now), /too large to save/);
 });
+test("historical workout date edits move existing set completion times with the workout", () => {
+  const workout=session();
+  workout.exercises[0].sets[0].completedAt="2026-10-08T05:35:00.000Z";
+  const before=structuredClone(workout);
+  const edited=prepareCompletedWorkoutEdit(workout,{startedAt:"2026-10-05T05:15:00.000Z",durationSeconds:4200},now);
+  assert.equal(edited.exercises[0].sets[0].completedAt,"2026-10-05T05:35:00.000Z");
+  assert.equal(edited.exercises[0].sets[1].completedAt,null);
+  assert.deepEqual(workout,before);
+});
+test("a shortened historical workout keeps completed set times within the new session", () => {
+  const workout=session();
+  workout.exercises[0].sets[0].completedAt="2026-10-08T06:20:00.000Z";
+  const edited=prepareCompletedWorkoutEdit(workout,{startedAt:start,durationSeconds:1800},now);
+  assert.equal(edited.exercises[0].sets[0].completedAt,"2026-10-08T05:45:00.000Z");
+});
+test("timing-only edits preserve unchanged set timestamps and clamp shifted early and late sets",()=>{
+ const workout=session(),set=workout.exercises[0].sets[0];
+ const stamps=["2026-10-08T05:10:00.000Z","2026-10-08T05:35:00Z","2026-10-08T06:25:00.000Z",null];
+ workout.exercises[0].sets=stamps.map((completedAt,index)=>({...set,id:"timestamp-"+index,index,completedAt}));
+ const edited=prepareCompletedWorkoutEdit(workout,{startedAt:"2026-10-05T05:15:00.000Z",durationSeconds:1800},now);
+ assert.deepEqual(edited.exercises[0].sets.map(s=>s.completedAt),["2026-10-05T05:15:00.000Z","2026-10-05T05:35:00.000Z","2026-10-05T05:45:00.000Z","2026-10-05T05:45:00.000Z"]);
+ const unchanged=prepareCompletedWorkoutEdit(workout,{startedAt:start,durationSeconds:4200},now);
+ assert.deepEqual(unchanged.exercises[0].sets.map(s=>s.completedAt),["2026-10-08T05:10:00.000Z","2026-10-08T05:35:00Z","2026-10-08T06:25:00.000Z","2026-10-08T06:25:00.000Z"]);
+ const lengthened=prepareCompletedWorkoutEdit(workout,{startedAt:start,durationSeconds:5400},now);
+ assert.equal(lengthened.exercises[0].sets[1].completedAt,"2026-10-08T05:35:00Z");
+});
+test("existing invalid set timestamp policy is unchanged and no NaN is created",()=>{
+ const workout=session();workout.startedAt="invalid";
+ workout.exercises[0].sets[0].completedAt="2026-10-08T05:35:00Z";
+ const adjusted=prepareCompletedWorkoutEdit(workout,{startedAt:start,durationSeconds:4200},now);
+ assert.equal(adjusted.exercises[0].sets[0].completedAt,"2026-10-08T05:35:00Z");
+ for(const stamp of ["not-a-date","2026-02-30T05:35:00Z"]){
+  workout.exercises[0].sets[0].completedAt=stamp;
+  assert.equal(prepareCompletedWorkoutEdit(workout,{startedAt:start,durationSeconds:4200},now).exercises[0].sets[0].completedAt,stamp);
+ }
+});
