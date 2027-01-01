@@ -16,3 +16,13 @@ test('rotation honors future enrollment start even when rescheduled earlier',()=
  const later=programSchedule(p,{...enrollment,nextWorkoutDate:'2027-02-05'},start);assert.equal(later.started,true);assert.equal(later.day,null);assert.equal(later.nextWorkoutDate,'2027-02-05');
  const calendar=programSchedule(p,{...enrollment,scheduleMode:'calendar'},before);assert.equal(calendar.started,false);assert.equal(calendar.day,null);assert.equal(calendar.nextWorkoutDate,null);
 });
+test('rotation ignores future completion timestamps when choosing the next session',()=>{
+ const p=createTemplateProgram('upper-lower'); const enrollment={programId:p.id,startDate:'2027-01-01',scheduleMode:'rotation'};
+ const now=new Date('2027-01-02T10:00:00Z');
+ const complete=(completedAt,overrides={})=>({id:crypto.randomUUID(),name:'Session',startedAt:completedAt,completedAt,status:'completed',programId:p.id,programDay:p.days[0].id,exercises:[],notes:'',restUntil:null,updatedAt:completedAt,...overrides});
+ for (const future of ['2027-01-03T10:00:00Z','2027-01-02T10:00:01Z']) {
+  const s=programSchedule(p,enrollment,now,[complete(future)]); assert.equal(s.completedSessions,0); assert.equal(s.day.id,p.days[0].id); assert.equal(s.finished,false);
+ }
+ const history=[complete('2027-01-02T09:59:59Z'),complete(now.toISOString()),complete('2027-01-02T10:00:01Z'),complete('not-a-date'),complete('2027-01-02T09:00:00Z',{programId:'other'}),complete('2027-01-02T09:00:00Z',{status:'draft'}),complete('2026-12-31T23:59:59Z')];
+ const actual=programSchedule(p,enrollment,now,history); assert.equal(actual.completedSessions,2); assert.equal(actual.day.id,p.days[2].id);
+});

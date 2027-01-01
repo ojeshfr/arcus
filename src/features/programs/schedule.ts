@@ -10,7 +10,7 @@ export function programSchedule(program:TrainingProgram,enrollment:ActiveProgram
  const definedWeeks=Math.max(1,...program.days.map(d=>d.weekIndex+1));
  const rotationMode=enrollment.scheduleMode==="rotation";
  const orderedDays=[...program.days].sort((a,b)=>a.weekIndex-b.weekIndex);
- const completedSessions=workouts.filter(w=>w.status==="completed"&&w.programId===program.id&&w.completedAt&&Date.parse(w.completedAt)>=Date.parse(`${enrollment.startDate}T00:00:00Z`)).length;
+ const completedSessions=workouts.filter(w=>w.status==="completed"&&w.programId===program.id&&w.completedAt&&Date.parse(w.completedAt)>=Date.parse(`${enrollment.startDate}T00:00:00Z`)&&Date.parse(w.completedAt)<=now.getTime()).length;
  const cycleDays=orderedDays.length;
  const perWeek=Math.max(1,program.daysPerWeek??(program.days.filter(d=>d.weekIndex===0).length||cycleDays));
  const rotationWeek=Math.floor(completedSessions/perWeek)+1;
