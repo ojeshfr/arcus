@@ -26,3 +26,28 @@ test('rotation ignores future completion timestamps when choosing the next sessi
  const history=[complete('2027-01-02T09:59:59Z'),complete(now.toISOString()),complete('2027-01-02T10:00:01Z'),complete('not-a-date'),complete('2027-01-02T09:00:00Z',{programId:'other'}),complete('2027-01-02T09:00:00Z',{status:'draft'}),complete('2026-12-31T23:59:59Z')];
  const actual=programSchedule(p,enrollment,now,history); assert.equal(actual.completedSessions,2); assert.equal(actual.day.id,p.days[2].id);
 });
+test('multi-week rotation repeats its template through the full declared duration',()=>{
+ const now=new Date('2027-01-02T12:00:00Z');
+ function check(template,weeks,expected){
+  const p={...createTemplateProgram(template),durationWeeks:weeks};
+  const enrollment={programId:p.id,startDate:'2027-01-01',scheduleMode:'rotation'};
+  const history=n=>Array.from({length:n},(_,i)=>({id:`synthetic-${i}`,name:'Session',startedAt:'2027-01-01T10:00:00Z',completedAt:'2027-01-01T10:00:00Z',status:'completed',programId:p.id,programDay:p.days[i%p.days.length].id,exercises:[],notes:'',restUntil:null,updatedAt:'2027-01-01T10:00:00Z'}));
+  for(const n of [0,Math.min(p.days.length,expected-1),expected-1]){
+   const s=programSchedule(p,enrollment,now,history(n));assert.equal(s.finished,false,`${template} ${n}/${expected}`);assert.equal(s.day.id,p.days[n%p.days.length].id);
+  }
+  const finished=programSchedule(p,enrollment,now,history(expected));assert.equal(finished.finished,true);assert.equal(finished.day,null);
+ }
+ check('stronglifts',12,36);check('531-bbb',12,48);check('starting-strength',3,9);check('upper-lower',3,12);
+});
+test('rotation counts actual days in sparse and uneven final-cycle weeks, preserving manual selection',()=>{
+ const base=createTemplateProgram('upper-lower');const now=new Date('2027-01-02T12:00:00Z');
+ for(const [indices,weeks,expected] of [[[0,0,1],3,5],[[0,0,2],5,5],[[1,1],3,2],[[0,0,0],4,12]]){
+  const p={...base,durationWeeks:weeks,days:indices.map((weekIndex,i)=>({...base.days[i],weekIndex}))};
+  const enrolled={programId:p.id,startDate:'2027-01-01',scheduleMode:'rotation',nextDayId:p.days.at(-1).id};
+  const history=n=>Array.from({length:n},(_,i)=>({id:`fixture-${i}`,completedAt:'2027-01-01T10:00:00Z',status:'completed',programId:p.id,exercises:[]}));
+  assert.equal(programSchedule(p,enrolled,now,history(expected-1)).finished,false);
+  assert.equal(programSchedule(p,enrolled,now,history(expected-1)).day.id,p.days.at(-1).id);
+  assert.equal(programSchedule(p,enrolled,now,history(expected)).finished,true);
+  assert.equal(programSchedule(p,enrolled,now,history(expected)).day,null);
+ }
+});

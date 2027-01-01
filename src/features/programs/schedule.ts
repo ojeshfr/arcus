@@ -20,7 +20,7 @@ export function programSchedule(program:TrainingProgram,enrollment:ActiveProgram
  const offsets=count===3?[0,2,4]:count===4?[0,1,3,4]:Array.from({length:count},(_,i)=>i);
  const slot=offsets.indexOf(((daysSince%7)+7)%7);
  const deload=Boolean(program.deloadEveryNWeeks&&week%program.deloadEveryNWeeks===0);
- const rotationLength=definedWeeks>1?orderedDays.length:totalWeeks*cycleDays;
+ const rotationLength=totalWeeks<=0?0:Math.floor(totalWeeks/definedWeeks)*cycleDays+orderedDays.filter(d=>d.weekIndex>=0&&d.weekIndex<totalWeeks%definedWeeks).length;
  const rotationDay=enrollment.nextDayId?orderedDays.find(d=>d.id===enrollment.nextDayId)??orderedDays[completedSessions%Math.max(1,cycleDays)]:orderedDays[completedSessions%Math.max(1,cycleDays)];
  const effectiveRotationStart=enrollment.nextWorkoutDate&&enrollment.nextWorkoutDate>enrollment.startDate?enrollment.nextWorkoutDate:enrollment.startDate;
  const dateAllowsWorkout=daysSince>=0&&(!enrollment.nextWorkoutDate||enrollment.nextWorkoutDate<=today);
