@@ -29,7 +29,7 @@ test("workout validation preserves RIR and groups and rejects impossible loads",
  assert.equal(workoutSchema.safeParse({...workout,exercises:[{...workout.exercises[0],sets:[{...workout.exercises[0].sets[0],weight:-1}]}]}).success,false);
 });
 test("weekly tonnage moves Sunday sessions according to the configured week start",()=>{
- const workout={completedAt:"2026-10-04T12:00:00",exercises:[{sets:[{completed:true,weight:100,reps:5}]}]};
+ const workout={status:"completed",completedAt:"2026-10-04T12:00:00",exercises:[{sets:[{completed:true,weight:100,reps:5}]}]};
  assert.equal(buildWeeklyVolume([workout],1,new Date("2026-10-08T12:00:00"),"monday")[0].sessions,0);
  assert.equal(buildWeeklyVolume([workout],1,new Date("2026-10-08T12:00:00"),"sunday")[0].volume,500);
 });

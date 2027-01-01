@@ -34,10 +34,13 @@ export function buildWeeklyVolume(workouts: WorkoutRecord[], count = 12, now = n
     date.setDate(start.getDate() + index * 7);
     return { start: date, label: new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date), volume: 0, sessions: 0 };
   });
+  const nowTime = now.getTime();
   for (const workout of workouts) {
+    if (workout.status !== "completed") continue;
     const completedAt = workout.completedAt;
     if (!completedAt) continue;
     const date = new Date(completedAt);
+    if (date.getTime() > nowTime) continue;
     const monday = new Date(date);
     monday.setHours(0, 0, 0, 0);
     monday.setDate(monday.getDate() - ((monday.getDay() + offset) % 7));
