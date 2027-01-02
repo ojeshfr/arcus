@@ -1,5 +1,5 @@
 import { searchExercises, type Exercise } from "./catalog.ts";
-import { exerciseContent } from "./content.ts";
+import { exerciseContent, normalizeExerciseLabel } from "./content.ts";
 
 export type PickerPreference = { id: string; favorite: boolean; usedAt: string | null; useCount: number };
 export type PickerFilters = { query: string; muscle: string; equipment: string; collection: "all" | "favorites" | "recent" };
@@ -10,11 +10,13 @@ export function filterPickerExercises(catalog: Exercise[], preferences: PickerPr
     const date = Date.parse(preference?.usedAt ?? "");
     return Number.isFinite(date) && date <= now && date >= now - 30 * 86400000;
   };
+  const muscle = normalizeExerciseLabel(filters.muscle);
+  const equipment = normalizeExerciseLabel(filters.equipment);
   return searchExercises(filters.query, catalog).filter(exercise => {
     const muscles = exerciseContent(exercise);
     const preference = byId.get(exercise.id);
-    return (!filters.muscle || [...muscles.primary, ...muscles.secondary].includes(filters.muscle))
-      && (!filters.equipment || exercise.equipment === filters.equipment)
+    return (!muscle || [...muscles.primary, ...muscles.secondary].some(label => normalizeExerciseLabel(label) === muscle))
+      && (!equipment || normalizeExerciseLabel(exercise.equipment) === equipment)
       && (filters.collection !== "favorites" || preference?.favorite)
       && (filters.collection !== "recent" || recent(preference));
   }).sort((a, b) => {

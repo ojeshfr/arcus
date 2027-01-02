@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Dumbbell, Plus, Search, X } from "lucide-react";
 import type { Exercise } from "@/features/exercises/catalog";
-import { exerciseContent } from "@/features/exercises/content";
+import { exerciseContent, normalizeExerciseLabel } from "@/features/exercises/content";
 import { filterPickerExercises, type PickerFilters, type PickerPreference } from "@/features/exercises/picker";
 
 export function ExercisePicker({ catalog, preferences, addedIds, onAdd, onClose, autoFocusSearch = true }: {
@@ -35,7 +35,7 @@ export function ExercisePicker({ catalog, preferences, addedIds, onAdd, onClose,
     <div className="picker-status"><span role="status">{results.length} {results.length === 1 ? "exercise" : "exercises"}{filters.collection === "recent" ? " · last 30 days" : ""}</span>{filtered && <button className="text-action" onClick={reset}>Reset filters</button>}</div>
     <div className="picker-results">{results.map(exercise => {
       const added = addedIds.includes(exercise.id);
-      const secondaryMatch = filters.muscle && !exerciseContent(exercise).primary.includes(filters.muscle);
+      const secondaryMatch = filters.muscle && !exerciseContent(exercise).primary.some(label => normalizeExerciseLabel(label) === normalizeExerciseLabel(filters.muscle));
       return <button className="picker-result" key={exercise.id} disabled={added} onClick={() => onAdd(exercise)}><span className="exercise-glyph"><Dumbbell size={16}/></span><span className="picker-name"><strong>{exercise.name}</strong><small>{exercise.muscle} · {exercise.equipment}</small>{secondaryMatch && <small>Also targets {filters.muscle.toLowerCase()}</small>}</span>{added ? <span className="picker-added"><Check size={15}/> Added</span> : <Plus size={18}/>}</button>;
     })}{results.length === 0 && <div className="picker-empty"><Search size={22}/><strong>{filters.collection === "favorites" ? "No favorites match" : filters.collection === "recent" ? "No recent exercises match" : "No exercises match"}</strong><p>{filters.collection === "favorites" ? "Favorite movements in Exercises, or browse all exercises here." : "Try another muscle, equipment type or search term."}</p><button className="outline-button" onClick={reset}>Show all exercises</button></div>}</div>
   </section>;
