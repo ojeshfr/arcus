@@ -2,6 +2,7 @@ import type { TrainingProgram } from "./model.ts";
 import type { ActiveProgram } from "../profile/model.ts";
 import { dateKey } from "../training/logic.ts";
 import type { WorkoutRecord } from "../workouts/model.ts";
+import { parsePrDate } from "../analytics/pr-date.ts";
 
 export function programSchedule(program:TrainingProgram,enrollment:ActiveProgram,now=new Date(),workouts:WorkoutRecord[]=[]){
  const today=dateKey(now);
@@ -11,11 +12,22 @@ export function programSchedule(program:TrainingProgram,enrollment:ActiveProgram
  const rotationMode=enrollment.scheduleMode==="rotation";
  const orderedDays=[...program.days].sort((a,b)=>a.weekIndex-b.weekIndex);
  const hasValidEnrollmentStart=Number.isFinite(Date.parse(`${enrollment.startDate}T00:00:00Z`));
- const completedSessions=hasValidEnrollmentStart?workouts.filter(w=>{
-  if(w.status!=="completed"||w.programId!==program.id||!w.completedAt)return false;
-  const completedMs=Date.parse(w.completedAt);
-  return Number.isFinite(completedMs)&&completedMs<=now.getTime()&&dateKey(new Date(completedMs))>=enrollment.startDate;
- }).length:0;
+ const nowMs=now.getTime();
+ let completedSessions=0;
+ if(hasValidEnrollmentStart&&Number.isFinite(nowMs)){
+  const seenSessionIds=new Set<string>();
+  for(const w of workouts){
+   if(w.status!=="completed"||w.programId!==program.id||!w.completedAt)continue;
+   const completedMs=parsePrDate(w.completedAt);
+   if(completedMs===null||completedMs>nowMs||dateKey(new Date(completedMs))<enrollment.startDate)continue;
+   const sessionId=typeof w.id==="string"&&w.id.trim()?w.id:"";
+   if(sessionId){
+    if(seenSessionIds.has(sessionId))continue;
+    seenSessionIds.add(sessionId);
+   }
+   completedSessions+=1;
+  }
+ }
  const cycleDays=orderedDays.length;
  const perWeek=Math.max(1,program.daysPerWeek??(program.days.filter(d=>d.weekIndex===0).length||cycleDays));
  const rotationWeek=Math.floor(completedSessions/perWeek)+1;
