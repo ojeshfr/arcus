@@ -11,3 +11,5 @@ test('multilingual exercises do not collapse to empty or unrelated matches',()=>
  for(const blank of ['', '---', '🏋️']) assert.deepEqual(matchExercise(blank,[ex('Bench Press'),ex('...')]),{sourceName:blank,status:'unknown',candidates:[]});
  assert.deepEqual(matchExercise('Bench',[ex('Bench Press'),ex('...')]).candidates.map(x=>x.name),['Bench Press']);
 });
+
+test('compatibility decomposition exposes case-insensitive letters before normalization',()=>{assert.equal(normalizeLabel('\u{1d400} Weight'),'a_weight');assert.equal(normalizeLabel('\u2122 Date'),'tm_date');assert.equal(normalizeExerciseName('\u{1d400} Press'),'a press');assert.equal(normalizeExerciseName('I\u0307ncline Press'),'incline press');const a=normalizeExerciseName('\u{1d400} Press');assert.equal(normalizeExerciseName(a),a);});
