@@ -50,7 +50,8 @@ export function nextLoad(history: WorkoutExercise[], rule: ProgressionRule) {
   const sets = previous ? working(previous) : [];
   const complete = sets.filter((s) => okSet(s)&&s.completed&&num(s.weight)&&num(s.reps,true));
   const load = complete.length ? Math.max(...complete.map(s=>s.weight as number)) : null;
-  const reps=num(rule.repMin,true)&&rule.repMin>0?rule.repMin:(complete[0]?.reps??1);
+  const priorReps=complete.find(s=>num(s.reps,true)&&s.reps>0)?.reps;
+  const reps=num(rule.repMin,true)&&rule.repMin>0?rule.repMin:(priorReps??1);
   const hold=()=>({load,reps,change:0});
   if(load===null||rule.type==="none"||sets.some(s=>!okSet(s)))return hold();
   if((rule.type!=="linear"&&rule.type!=="double")||!num(rule.repMin,true)||rule.repMin<=0||!num(rule.repMax,true)||rule.repMax<rule.repMin||!num(rule.increment)||!num(rule.deloadAfterFails,true)||!num(rule.deloadPercent)||rule.deloadPercent>100)return hold();
@@ -61,7 +62,7 @@ export function nextLoad(history: WorkoutExercise[], rule: ProgressionRule) {
   }
   const target = rule.type === "linear" ? rule.repMin : rule.repMax;
   if(sets.length>0&&sets.every(s=>s.completed&&num(s.reps,true)&&s.reps>=target)&&num(load+rule.increment))return {load:load+rule.increment,reps:rule.repMin,change:rule.increment};
-  return { load, reps: complete[0]?.reps ?? rule.repMin, change: 0 };
+  return { load, reps: priorReps ?? rule.repMin, change: 0 };
 }
 export function groupRoundComplete(exercises: WorkoutExercise[], exerciseId: string, setId: string) {
   const exercise = exercises.find((e) => e.id === exerciseId);
