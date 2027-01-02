@@ -97,3 +97,22 @@ test("previous suggestions use exact inclusive instant boundaries, irrespective 
   assert.equal(previousExercises(history,NaN).size,0);
   assert.equal(previousExercises(history,Infinity).size,0);
 });
+
+test("previous suggestions skip impossible calendar dates rather than correcting them", () => {
+  const now=Date.parse("2026-03-03T00:00:00Z");
+  const record=(completedAt,weight)=>({status:"completed",completedAt,exercises:[exercise([{...logged,weight}])]});
+  const valid=record("2026-02-28T12:00:00Z",70);
+  const malformed=record("2026-02-30T12:00:00Z",999);
+  const history=[malformed,valid];
+  const before=JSON.stringify(history);
+  assert.equal(previousExercises(history,now).get("bench").sets[0].weight,70);
+  assert.equal(previousExercises([malformed],now).size,0);
+  assert.equal(JSON.stringify(history),before);
+});
+
+test("previous suggestions retain valid leap dates and timestamp offsets", () => {
+  const record=(completedAt,weight)=>({status:"completed",completedAt,exercises:[exercise([{...logged,weight}])]});
+  const leap=record("2024-02-29T23:00:00-05:00",80);
+  const older=record("2024-02-28T23:00:00Z",75);
+  assert.equal(previousExercises([older,leap],Date.parse("2024-03-01T04:00:00Z")).get("bench").sets[0].weight,80);
+});

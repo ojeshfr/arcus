@@ -1,5 +1,6 @@
 import { isCardioExercise, type LoggedSet, type WorkoutExercise, type WorkoutRecord } from "./model.ts";
 import { setEntryError } from "./set-validation.ts";
+import { parsePrDate } from "../analytics/pr-date.ts";
 
 const working = (set: LoggedSet) => !set.setType || set.setType === "working";
 
@@ -34,8 +35,8 @@ export function previousExercises(history: WorkoutRecord[], now: number = Date.n
   const sessions: { workout: WorkoutRecord; completedAt: number }[] = [];
   for (const workout of history) {
     if (workout.status !== "completed" || !workout.completedAt) continue;
-    const completedAt = Date.parse(workout.completedAt);
-    if (Number.isFinite(completedAt) && completedAt <= now) sessions.push({ workout, completedAt });
+    const completedAt = parsePrDate(workout.completedAt);
+    if (completedAt !== null && completedAt <= now) sessions.push({ workout, completedAt });
   }
   sessions.sort((a, b) => b.completedAt - a.completedAt);
   for (const { workout } of sessions) for (const exercise of workout.exercises) {
