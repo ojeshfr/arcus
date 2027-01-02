@@ -89,3 +89,43 @@ test("strict chart dates retain valid epoch, leap day and equal-instant offset o
   assert.deepEqual(points.map(p=>p.date),[valid[3][1],valid[2][1],valid[4][1],valid[5][1],valid[1][1],valid[0][1]]);
   assert.deepEqual(strengthExerciseOptions(rows),[{id:"bench",name:"Bench Press"}]);
 });
+
+test("exercise options use the latest eligible label independent of input order and sort colliding names deterministically", () => {
+  const older = workout("older", "2026-10-01T09:00:00Z", [
+    exercise([set(80, 8)], { exerciseId: "bench", name: "Flat Bench" }),
+  ]);
+  const middle = workout("middle", "2026-10-02T09:00:00Z", [
+    exercise([set(60, 8)], { exerciseId: "ohp", name: "Overhead Press" }),
+  ]);
+  const newer = workout("newer", "2026-10-08T09:00:00Z", [
+    exercise([set(85, 6)], { exerciseId: "bench", name: "Press - Bench" }),
+  ]);
+  const excludedNewer = workout("warmup-only", "2026-10-09T09:00:00Z", [
+    exercise([set(100, 1, { setType: "warmup" })], { exerciseId: "bench", name: "Ignored Rename" }),
+  ]);
+  const expected = [
+    { id: "ohp", name: "Overhead Press" },
+    { id: "bench", name: "Press - Bench" },
+  ];
+  assert.deepEqual(strengthExerciseOptions([older, middle, newer, excludedNewer]), expected);
+  assert.deepEqual(strengthExerciseOptions([excludedNewer, newer, middle, older]), expected);
+  assert.deepEqual(buildExerciseTrend([older, newer], "bench").map(p => p.id), ["older", "newer"]);
+
+  const eqA = workout("a", "2026-05-01T02:00:00+02:00", [exercise([set(80, 5)], { exerciseId: "row", name: "Old Row" })]);
+  const eqB = workout("b", "2026-05-01T00:00:00Z", [exercise([set(80, 5)], { exerciseId: "row", name: "New Row" })]);
+  assert.deepEqual(strengthExerciseOptions([eqA, eqB]), [{ id: "row", name: "New Row" }]);
+  assert.deepEqual(strengthExerciseOptions([eqB, eqA]), [{ id: "row", name: "New Row" }]);
+
+  const twinA = workout("t1", "2026-10-01T09:00:00Z", [exercise([set(50, 5)], { exerciseId: "curl-a", name: "Curl" })]);
+  const twinB = workout("t2", "2026-10-02T09:00:00Z", [exercise([set(55, 5)], { exerciseId: "curl-b", name: "Curl" })]);
+  const expectedTwins = [{ id: "curl-a", name: "Curl" }, { id: "curl-b", name: "Curl" }];
+  assert.deepEqual(strengthExerciseOptions([twinA, twinB]), expectedTwins);
+  assert.deepEqual(strengthExerciseOptions([twinB, twinA]), expectedTwins);
+});
+
+test("high-rep-only movements stay selectable for top weight while estimated 1RM stays empty", () => {
+  const records = [workout("high-reps", "2026-10-08T09:00:00Z", [exercise([set(90, 15)])])];
+  assert.deepEqual(strengthExerciseOptions(records), [{ id: "bench", name: "Bench Press" }]);
+  assert.deepEqual(buildExerciseTrend(records, "bench", "estimated_1rm"), []);
+  assert.equal(buildExerciseTrend(records, "bench", "top_weight")[0].value, 90);
+});

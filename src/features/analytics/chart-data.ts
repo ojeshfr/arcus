@@ -6,16 +6,20 @@ export type StrengthMetric = "estimated_1rm" | "top_weight";
 export type ExerciseTrendPoint = { id: string; date: string; name: string; value: number };
 
 export function strengthExerciseOptions(workouts: WorkoutRecord[]) {
-  const options = new Map<string, string>();
+  const options = new Map<string, { name: string; date: string; workoutId: string }>();
   for (const workout of workouts) {
     if (workout.status !== "completed" || !workout.completedAt || parsePrDate(workout.completedAt) === null) continue;
     for (const exercise of workout.exercises) {
+      const current = options.get(exercise.exerciseId);
+      if (current && (comparePrDates(workout.completedAt, current.date) || workout.id.localeCompare(current.workoutId)) <= 0) continue;
       if (getCompletedSets(exercise).some(set => Number.isFinite(set.weight) && Number.isInteger(set.reps))) {
-        if (!options.has(exercise.exerciseId)) options.set(exercise.exerciseId, exercise.name);
+        options.set(exercise.exerciseId, { name: exercise.name, date: workout.completedAt, workoutId: workout.id });
       }
     }
   }
-  return [...options].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  return [...options]
+    .map(([id, option]) => ({ id, name: option.name }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
 /** One best working set per completed session, in time order; storage stays in kg. */
