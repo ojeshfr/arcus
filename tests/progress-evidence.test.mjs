@@ -35,3 +35,4 @@ test('latest eight distinct sessions are selected after qualification',()=>{
  const futures=[w('future',now+DAY,[row(200)]),w('bad','bad',[row(200)])];
  const result=findPlateauSignals([...futures,...sessions.reverse()],now);assert.equal(result.length,1);assert.equal(result[0].estimates.length,8);assert.equal(result[0].change,0);
 });
+test('plateau rounding is symmetric at half-percent boundaries and never emits negative zero',()=>{const series=(last)=>[100,100,last].map((weight,i)=>w('synthetic-'+i,now-(3-i)*DAY,[{exerciseId:'bench',name:'Bench',muscle:'Chest',sets:[{completed:true,weight,reps:1}]}]));assert.deepEqual(findPlateauSignals(series(101.5),now),[]);assert.deepEqual(findPlateauSignals(series(98.5),now),[]);assert.equal(findPlateauSignals(series(99.6),now)[0].change,0);});

@@ -69,7 +69,8 @@ export function findPlateauSignals(workouts: WorkoutRecord[], now: number = Date
   return [...byExercise.values()].map((item) => {
     const first = item.estimates[item.estimates.length - 1] ?? 0;
     const latest = item.estimates[0] ?? 0;
-    const change = first ? Math.round((latest - first) / first * 100) : 0;
+    const rawChange = first ? ((latest - first) / first) * 100 : 0;
+    const change = Math.sign(rawChange) * Math.round(Math.abs(rawChange)) || 0;
     return { ...item, change, plateau: item.estimates.length >= 3 && Math.abs(change) < 2 };
   }).filter((item) => item.plateau).slice(0, 3);
 }
