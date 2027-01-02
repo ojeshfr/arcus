@@ -105,11 +105,29 @@ export function detectRecords(workouts: WorkoutRecord[]): TypedRecord[] {
   }
   return result.reverse();
 }
-export function goalProgress(goal: TrainingGoal, profile: UserProfile | null, workouts: WorkoutRecord[]) {
-  const value = goal.type === "bodyweight" ? profile?.bodyMetrics?.weight ?? 0 : Math.max(0, ...workouts.flatMap((w) => w.exercises.filter((e) => e.exerciseId === goal.exerciseId).flatMap((e) => e.sets.filter((s) => s.completed && s.setType !== "warmup" && (s.reps ?? 0) >= (goal.targetReps ?? 1)).map((s) => s.weight ?? 0))));
-  const start = goal.startValue ?? value;
-  const percent = goal.type === "bodyweight" ? start === goal.targetValue ? 100 : (value - start) / (goal.targetValue - start) * 100 : value / goal.targetValue * 100;
-  return { value, percent: Math.max(0, Math.min(100, percent)) };
+export function goalProgress(goal: TrainingGoal, profile: UserProfile | null, workouts: WorkoutRecord[], now = new Date()) {
+  const pos = (n: unknown): n is number => typeof n==="number" && Number.isFinite(n) && n>0;
+  const posInt = (n: unknown): n is number => pos(n) && Number.isInteger(n);
+  const clamp = (n: number) => Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+  if (goal.type==="bodyweight") {
+    const rw = profile?.bodyMetrics?.weight;
+    const value = pos(rw) ? rw : 0, start = goal.startValue ?? value, t = goal.targetValue;
+    if (!value || !pos(t) || !pos(start)) return { value, percent: 0 };
+    return { value, percent: clamp(start===t ? (value===t ? 100 : 0) : (value-start)/(t-start)*100) };
+  }
+  const reps = goal.targetReps ?? 1, nowMs = now.getTime();
+  if (!goal.exerciseId || !posInt(reps) || !Number.isFinite(nowMs)) return { value: 0, percent: 0 };
+  let value = 0;
+  for (const w of workouts) {
+    if (w.status!=="completed") continue;
+    const ts = parsePrDate(w.completedAt ?? w.startedAt);
+    if (ts===null || ts>nowMs) continue;
+    for (const e of w.exercises) {
+      if (e.exerciseId!==goal.exerciseId || isCardioExercise(e)) continue;
+      for (const s of e.sets) if(s.completed && s.setType!=="warmup" && pos(s.weight) && posInt(s.reps) && s.reps>=reps) value=Math.max(value,s.weight);
+    }
+  }
+  return { value, percent: pos(goal.targetValue) ? clamp(value/goal.targetValue*100) : 0 };
 }
 export function oneRepMaxes(weight: number, reps: number) {
   if (!Number.isFinite(weight) || weight <= 0 || !Number.isInteger(reps) || reps < 1 || reps > 12) return null;
