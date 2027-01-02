@@ -1,5 +1,5 @@
 import type { Exercise } from "@/features/exercises/catalog";
-import { createWorkout, type LoggedSet, type WorkoutExercise, type WorkoutRecord } from "./model";
+import { createWorkout, type LoggedSet, type WorkoutExercise, type WorkoutRecord } from "./model.ts";
 
 export function workoutToTransferText(workout: WorkoutRecord) {
   const date = new Date(workout.completedAt ?? workout.startedAt).toLocaleDateString();
@@ -32,7 +32,7 @@ export function parseWorkoutTransfer(input: string, catalog: Exercise[] = []): W
     const source = "workout" in parsed && parsed.workout ? parsed.workout : parsed;
     if (source && "exercises" in source && Array.isArray(source.exercises)) {
       const workout = createWorkout();
-      return { ...workout, ...source, id: crypto.randomUUID(), status: "active", completedAt: null, restUntil: null, syncStatus: "pending", updatedAt: new Date().toISOString() };
+      return { ...workout, ...source, id: crypto.randomUUID(), startedAt: workout.startedAt, status: "active", completedAt: null, restUntil: null, syncStatus: "pending", updatedAt: workout.updatedAt };
     }
   } catch { /* Try the readable text format below. */ }
 
