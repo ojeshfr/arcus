@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {programSchedule} from "../src/features/programs/schedule.ts";
+const p={id:"p",durationWeeks:4,daysPerWeek:3,days:[{id:"d1",weekIndex:0},{id:"d2",weekIndex:0},{id:"d3",weekIndex:0}]};
+const now=new Date("2027-03-05T12:00:00Z");
+const row={id:"synthetic",status:"completed",programId:"p",completedAt:"2027-03-03T10:00:00Z"};
+const safe=s=>{assert.equal(s.day,null);assert.equal(s.completedSessions,0);assert.equal(s.started,false);assert.equal(s.finished,false);assert.equal(s.week,1);assert.equal(s.block,1);assert.equal(s.nextWorkoutDate,null);};
+test("impossible or malformed enrollment date is never a valid program day",()=>{for(const scheduleMode of ["calendar","rotation"])for(const startDate of ["2027-02-30","2027-02-29","2027-1-1","2027-01-01T00:00:00Z"," 2027-01-01",""]){safe(programSchedule(p,{startDate,scheduleMode},now,[row]));}});
+test("invalid now fails safely without NaN week or block",()=>{for(const scheduleMode of ["calendar","rotation"])safe(programSchedule(p,{startDate:"2027-01-01",scheduleMode,nextWorkoutDate:"2027-03-03"},new Date(NaN),[row]));});
+test("invalid next date cannot permit a rotation workout",()=>{for(const nextWorkoutDate of ["2027-02-30","2026-00-01","bad","   "]){const s=programSchedule(p,{startDate:"2027-03-01",scheduleMode:"rotation",nextWorkoutDate},now,[row]);assert.equal(s.day,null);assert.equal(s.nextWorkoutDate,null);assert.equal(s.started,true);assert.equal(s.completedSessions,1);}});
+test("valid leap date and future start continue working",()=>{const leap=programSchedule(p,{startDate:"2024-02-29",scheduleMode:"rotation"},new Date("2024-03-01T12:00:00Z"));assert.equal(leap.started,true);assert.equal(leap.day.id,"d1");const future=programSchedule(p,{startDate:"2027-04-01",nextWorkoutDate:"2027-04-03",scheduleMode:"rotation"},now);assert.equal(future.nextWorkoutDate,"2027-04-03");assert.equal(future.day,null);assert.equal(future.started,false);});
