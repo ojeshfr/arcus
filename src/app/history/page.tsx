@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, ChevronRight, Clipboard, History as HistoryIcon, Search, SlidersHorizontal, Upload, X } from "lucide-react";
 import { calculateWorkoutTotals, createWorkout, type WorkoutRecord } from "@/features/workouts/model";
 import { getActiveWorkout, getCompletedWorkouts, saveWorkout } from "@/features/workouts/repository";
-import { filterWorkoutHistory } from "@/features/workouts/filter";
+import { filterWorkoutHistory, getMuscleOptions } from "@/features/workouts/filter";
 import { exerciseCatalog } from "@/features/exercises/catalog";
 import { listCustomExercises } from "@/features/local-data/repository";
 import { parseWorkoutTransfer, workoutToTransferJson, workoutToTransferText } from "@/features/workouts/transfer";
@@ -67,7 +67,7 @@ export default function HistoryPage() {
   }, [refreshKey]);
 
   const exerciseOptions = useMemo(() => [...new Map(workouts.flatMap((workout) => workout.exercises.map((exercise) => [exercise.exerciseId, exercise.name] as const))).entries()].sort((a, b) => a[1].localeCompare(b[1])), [workouts]);
-  const muscleOptions = useMemo(() => [...new Set(workouts.flatMap((workout) => workout.exercises.map((exercise) => exercise.muscle)))].sort(), [workouts]);
+  const muscleOptions = useMemo(() => getMuscleOptions(workouts), [workouts]);
   const extraFilterCount = [exerciseFilter, muscleFilter, fromDate, toDate].filter(Boolean).length;
   const hasFilters = Boolean(query.trim() || extraFilterCount);
   const invalidDateRange = Boolean(fromDate && toDate && fromDate > toDate);
