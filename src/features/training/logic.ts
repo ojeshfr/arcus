@@ -44,8 +44,8 @@ export function consistency(workouts: WorkoutRecord[], now = new Date(), weekSta
 }
 export function nextLoad(history: WorkoutExercise[], rule: ProgressionRule) {
   const num=(n:unknown,integer=false):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&(!integer||Number.isInteger(n));
-  const working = (e: WorkoutExercise) => e.sets.filter((s) => s.setType !== "warmup");
-  const okSet=(s:WorkoutExercise["sets"][number])=>typeof s.completed==="boolean"&&(s.weight===null||num(s.weight))&&(s.reps==null?!s.completed:num(s.reps,true));
+  const working = (e: WorkoutExercise) => Array.from(e.sets).filter((s) => s?.setType !== "warmup");
+  const okSet=(s:WorkoutExercise["sets"][number])=>s!=null&&typeof s==="object"&&typeof s.completed==="boolean"&&(s.weight===null||num(s.weight))&&(s.reps==null?!s.completed:num(s.reps,true));
   const previous = history[0];
   const sets = previous ? working(previous) : [];
   const complete = sets.filter((s) => okSet(s)&&s.completed&&num(s.weight)&&num(s.reps,true));
