@@ -1,4 +1,4 @@
-import { comparePrDates } from "../analytics/pr-date.ts";
+import { parsePrDate } from "../analytics/pr-date.ts";
 import { isCardioExercise, type WorkoutExercise, type WorkoutRecord } from "../workouts/model.ts";
 import type { ProgressionRule, TrainingGoal, UserProfile, Units } from "../profile/model.ts";
 import { calculatePlates as calculatePlateBreakdown } from "../../lib/plate-calculator.ts";
@@ -65,22 +65,31 @@ export function groupRoundComplete(exercises: WorkoutExercise[], exerciseId: str
 export type TypedRecord = { id: string; exerciseId: string; exerciseName: string; type: "1rm" | "estimated_1rm" | "volume"; value: number; date: string; workoutId: string };
 export function detectRecords(workouts: WorkoutRecord[]): TypedRecord[] {
   const best = new Map<string, number>(); const result: TypedRecord[] = [];
-  for (const workout of [...workouts].filter((w) => w.status === "completed").sort((a,b) => comparePrDates(a.completedAt ?? a.startedAt, b.completedAt ?? b.startedAt))) {
+  const now = Date.now();
+  const valid = workouts
+    .filter((w) => w.status === "completed")
+    .map((workout) => ({ workout, date: workout.completedAt ?? workout.startedAt }))
+    .map((e) => ({ ...e, ts: parsePrDate(e.date) }))
+    .filter((e): e is { workout: WorkoutRecord; date: string; ts: number } => e.ts !== null && e.ts <= now)
+    .sort((a, b) => a.ts - b.ts);
+  for (const { workout, date } of valid) {
     const byExercise = new Map<string, { name: string; single: number; estimated: number; volume: number }>();
     for (const exercise of workout.exercises) {
       if (isCardioExercise(exercise)) continue;
       const values = byExercise.get(exercise.exerciseId) ?? { name: exercise.name, single: 0, estimated: 0, volume: 0 };
-      for (const set of exercise.sets.filter((s) => s.completed && s.setType !== "warmup" && (s.weight ?? 0) > 0 && (s.reps ?? 0) > 0)) {
-        const weight = set.weight!, reps = set.reps!;
+      for (const set of exercise.sets) {
+        const { weight, reps } = set;
+        if (!set.completed || set.setType === "warmup" || typeof weight !== "number" || !Number.isFinite(weight) || weight <= 0 || typeof reps !== "number" || !Number.isInteger(reps) || reps <= 0) continue;
         if (reps === 1) values.single = Math.max(values.single, weight);
-        if (reps > 1 && reps <= 12) values.estimated = Math.max(values.estimated, weight * (1 + reps / 30));
-        values.volume += weight * reps;
+        if (reps > 1 && reps <= 12) { const est = weight * (1 + reps / 30); if (Number.isFinite(est)) values.estimated = Math.max(values.estimated, est); }
+        const next = values.volume + weight * reps;
+        if (Number.isFinite(next)) values.volume = next;
       }
       byExercise.set(exercise.exerciseId, values);
     }
     for (const [exerciseId, value] of byExercise) for (const [type, score] of [["1rm", value.single], ["estimated_1rm", value.estimated], ["volume", value.volume]] as const) {
       const key = `${exerciseId}:${type}`;
-      if (score > (best.get(key) ?? 0)) { best.set(key, score); result.push({ id: `${workout.id}:${key}`, exerciseId, exerciseName: value.name, type, value: score, date: workout.completedAt ?? workout.startedAt, workoutId: workout.id }); }
+      if (Number.isFinite(score) && score > (best.get(key) ?? 0)) { best.set(key, score); result.push({ id: `${workout.id}:${key}`, exerciseId, exerciseName: value.name, type, value: score, date, workoutId: workout.id }); }
     }
   }
   return result.reverse();
