@@ -37,19 +37,24 @@ export function consistency(workouts: WorkoutRecord[], now = new Date(), weekSta
   return { streak, weeklyStreak, lastSeven, thisWeek };
 }
 export function nextLoad(history: WorkoutExercise[], rule: ProgressionRule) {
+  const num=(n:unknown,integer=false):n is number=>typeof n==="number"&&Number.isFinite(n)&&n>=0&&(!integer||Number.isInteger(n));
   const working = (e: WorkoutExercise) => e.sets.filter((s) => s.setType !== "warmup");
+  const okSet=(s:WorkoutExercise["sets"][number])=>typeof s.completed==="boolean"&&(s.weight===null||num(s.weight))&&(s.reps==null?!s.completed:num(s.reps,true));
   const previous = history[0];
   const sets = previous ? working(previous) : [];
-  const complete = sets.filter((s) => s.completed && s.weight !== null);
-  const load = complete.length ? Math.max(...complete.map((s) => s.weight ?? 0)) : null;
-  if (load === null || rule.type === "none") return { load, reps: rule.repMin, change: 0 };
-  const failure = (exercise: WorkoutExercise) => { const sets = working(exercise); return sets.length > 0 && sets.some((s) => !s.completed || (s.reps ?? 0) < rule.repMin); };
+  const complete = sets.filter((s) => okSet(s)&&s.completed&&num(s.weight)&&num(s.reps,true)&&s.reps>0);
+  const load = complete.length ? Math.max(...complete.map(s=>s.weight as number)) : null;
+  const reps=num(rule.repMin,true)&&rule.repMin>0?rule.repMin:(complete[0]?.reps??1);
+  const hold=()=>({load,reps,change:0});
+  if(load===null||rule.type==="none"||sets.some(s=>!okSet(s)))return hold();
+  if((rule.type!=="linear"&&rule.type!=="double")||!num(rule.repMin,true)||rule.repMin<=0||!num(rule.repMax,true)||rule.repMax<rule.repMin||!num(rule.increment)||!num(rule.deloadAfterFails,true)||!num(rule.deloadPercent)||rule.deloadPercent>100)return hold();
+  const failure=(e:WorkoutExercise)=>{const ws=working(e);return ws.length>0&&ws.every(okSet)&&ws.some(s=>!s.completed||(num(s.reps,true)&&s.reps<rule.repMin));};
   if (rule.deloadAfterFails > 0 && history.length >= rule.deloadAfterFails && history.slice(0, rule.deloadAfterFails).every(failure)) {
     const deload = Math.round(load * (1 - rule.deloadPercent / 100) * 100) / 100;
-    return { load: deload, reps: rule.repMin, change: deload - load };
+    if(num(deload))return { load: deload, reps: rule.repMin, change: deload - load };
   }
   const target = rule.type === "linear" ? rule.repMin : rule.repMax;
-  if (sets.length > 0 && sets.every((s) => s.completed && (s.reps ?? 0) >= target)) return { load: load + rule.increment, reps: rule.repMin, change: rule.increment };
+  if(sets.length>0&&sets.every(s=>s.completed&&num(s.reps,true)&&s.reps>=target)&&num(load+rule.increment))return {load:load+rule.increment,reps:rule.repMin,change:rule.increment};
   return { load, reps: complete[0]?.reps ?? rule.repMin, change: 0 };
 }
 export function groupRoundComplete(exercises: WorkoutExercise[], exerciseId: string, setId: string) {
