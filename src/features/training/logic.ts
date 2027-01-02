@@ -120,12 +120,12 @@ export function goalProgress(goal: TrainingGoal, profile: UserProfile | null, wo
   if (!goal.exerciseId || !posInt(reps) || !Number.isFinite(nowMs)) return { value: 0, percent: 0 };
   let value = 0;
   for (const w of workouts) {
-    if (w.status!=="completed") continue;
+    if (w?.status!=="completed") continue;
     const ts = parsePrDate(w.completedAt ?? w.startedAt);
     if (ts===null || ts>nowMs) continue;
     for (const e of w.exercises) {
-      if (e.exerciseId!==goal.exerciseId || isCardioExercise(e)) continue;
-      for (const s of e.sets) if(s.completed && s.setType!=="warmup" && pos(s.weight) && posInt(s.reps) && s.reps>=reps) value=Math.max(value,s.weight);
+      if (e?.exerciseId!==goal.exerciseId || isCardioExercise(e)) continue;
+      for (const s of e.sets) if(s?.completed && s.setType!=="warmup" && pos(s.weight) && posInt(s.reps) && s.reps>=reps) value=Math.max(value,s.weight);
     }
   }
   return { value, percent: pos(goal.targetValue) ? clamp(value/goal.targetValue*100) : 0 };
