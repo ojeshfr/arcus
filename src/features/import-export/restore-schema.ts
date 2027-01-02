@@ -5,10 +5,44 @@ const id=z.string().min(1).max(100);
 const load=z.number().min(0).max(2000).nullable();
 const set=z.object({id,index:z.number().int().nonnegative(),weight:load,reps:z.number().int().min(0).max(10000).nullable(),rpe:z.number().min(0).max(10).nullable(),rir:z.number().min(0).max(5).nullable().optional(),distanceKm:z.number().min(0).max(10000).nullable().optional(),durationSeconds:z.number().int().min(0).max(86400).nullable().optional(),completed:z.boolean(),completedAt:z.string().nullable(),setType:z.enum(["working","warmup","drop","failure","assisted","paused","amrap"]).optional(),previousWeight:load.optional(),previousReps:z.number().int().min(0).max(10000).nullable().optional()}).passthrough();
 const workoutExercise=z.object({id,exerciseId:id,name:z.string().min(1).max(200),muscle:z.string().max(100),equipment:z.string().max(100),restSeconds:z.number().min(0).max(1800),notes:z.string().max(4000).optional(),trackingType:z.enum(["strength","cardio"]).optional(),sets:z.array(set).max(300),groupId:id.optional()}).passthrough();
-export const workoutMediaSchema=z.object({
- id,type:z.enum(["image","video"]),name:z.string().min(1).max(200),mimeType:z.enum(WORKOUT_MEDIA_MIME_TYPES),dataUrl:z.string().max(MAX_WORKOUT_MEDIA_DATA_LENGTH),
-}).refine(media=>media.mimeType.startsWith(`${media.type}/`),"Media type must match its file format.")
- .refine(media=>media.dataUrl.startsWith(`data:${media.mimeType};base64,`)&&/^data:[^;,]+;base64,[A-Za-z0-9+/]+={0,2}$/.test(media.dataUrl),"Choose a supported image or video file.");
+const hasValidBase64DataUrl = (dataUrl: string, mimeType: string): boolean => {
+  const prefix = `data:${mimeType};base64,`;
+  if (dataUrl.length > MAX_WORKOUT_MEDIA_DATA_LENGTH || !dataUrl.startsWith(prefix)) return false;
+  const start = prefix.length;
+  const len = dataUrl.length - start;
+  if (len === 0 || len % 4 === 1) return false;
+
+  let pad = 0;
+  for (let i = start; i < dataUrl.length; i++) {
+    const c = dataUrl.charCodeAt(i);
+    if (c === 61) {
+      if (++pad > 2) return false;
+    } else if (
+      pad > 0 ||
+      !(
+        (c >= 65 && c <= 90) ||
+        (c >= 97 && c <= 122) ||
+        (c >= 48 && c <= 57) ||
+        c === 43 ||
+        c === 47
+      )
+    ) {
+      return false;
+    }
+  }
+
+  return pad === 0 || len % 4 === 0;
+};
+
+export const workoutMediaSchema = z.object({
+  id,
+  type: z.enum(["image", "video"]),
+  name: z.string().min(1).max(200),
+  mimeType: z.enum(WORKOUT_MEDIA_MIME_TYPES),
+  dataUrl: z.string().max(MAX_WORKOUT_MEDIA_DATA_LENGTH),
+})
+  .refine(media => media.mimeType.startsWith(`${media.type}/`), "Media type must match its file format.")
+  .refine(media => hasValidBase64DataUrl(media.dataUrl, media.mimeType), "Choose a supported image or video file.");
 export const workoutSchema=z.object({id,name:z.string().max(200),startedAt:z.string().datetime(),completedAt:z.string().datetime().nullable(),status:z.enum(["active","completed"]),exercises:z.array(workoutExercise).max(200),notes:z.string().max(20000),location:z.string().max(200).optional(),media:z.array(workoutMediaSchema).max(MAX_WORKOUT_MEDIA,"Attach up to 3 photos or videos.").refine(media=>media.reduce((length,item)=>length+item.dataUrl.length,0)<=MAX_WORKOUT_MEDIA_DATA_LENGTH,"Attached media is too large. Choose smaller files.").optional(),restUntil:z.string().nullable(),updatedAt:z.string().datetime(),tags:z.array(z.string().max(100)).max(20).optional()}).passthrough();
 const workout=workoutSchema;
 const exercise=z.object({id,name:z.string().min(1).max(200),muscle:z.string().max(100),equipment:z.string().max(100),pattern:z.string().max(100),aliases:z.array(z.string().max(200)).max(50),restSeconds:z.number().min(0).max(1800),primaryMuscles:z.array(z.string().max(100)).max(30).optional(),secondaryMuscles:z.array(z.string().max(100)).max(30).optional(),instructions:z.string().max(10000).optional(),category:z.string().max(100).optional(),videoUrl:z.string().max(2000).refine(url=>url.startsWith("/")||/^https?:\/\//.test(url)).optional(),isCustom:z.boolean().optional(),deleted:z.boolean().optional()}).passthrough();
