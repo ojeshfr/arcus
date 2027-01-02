@@ -28,5 +28,49 @@ export const backupSchema=z.object({
  physique:z.array(physique).max(20000),customExercises:z.array(exercise).max(3000),exercises:z.array(exercise).max(5000).optional(),
  exerciseSettings:z.array(exerciseSettingsSchema).max(3000).optional(),recaps:z.array(recapSchema).max(1000).optional(),
  preferences:z.array(favoriteSchema).max(5000).optional(),devicePreferences:profileDetailsSchema.shape.preferences.optional()
+}).superRefine((data, ctx) => {
+  const collections = [
+    ["workouts", data.workouts],
+    ["programs", data.programs],
+    ["physique", data.physique],
+    ["customExercises", data.customExercises],
+    ["exerciseSettings", data.exerciseSettings],
+    ["recaps", data.recaps],
+    ["preferences", data.preferences],
+  ] as const;
+
+  let workoutIds: Set<unknown> | undefined;
+  for (const [name, items] of collections) {
+    if (!items) continue;
+    const seen = new Set<unknown>();
+    if (name === "workouts") workoutIds = seen;
+    let reported = false;
+    for (let i = 0; i < items.length; i++) {
+      const id = items[i]?.id;
+      if (id === undefined || id === null) continue;
+      if (seen.has(id)) {
+        if (!reported) {
+          ctx.addIssue({
+            code: "custom",
+            path: [name, i, "id"],
+            message: "Duplicate ID.",
+          });
+          reported = true;
+        }
+        if (name !== "workouts") break;
+        continue;
+      }
+      seen.add(id);
+    }
+  }
+
+  const activeId = data.activeWorkout?.id;
+  if (activeId !== undefined && activeId !== null && workoutIds?.has(activeId)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["activeWorkout", "id"],
+      message: "Active workout ID duplicates an entry in workouts.",
+    });
+  }
 });
 export function parseBackup(text:string){if(text.length>20*1024*1024)throw new Error("Backup exceeds the 20 MB limit.");let value:unknown;try{value=JSON.parse(text);}catch{throw new Error("Choose a valid ARCUS JSON backup.");}const result=backupSchema.safeParse(value);if(!result.success)throw new Error(`Backup validation failed: ${result.error.issues[0]?.path.join('.')??"data"}. ${result.error.issues[0]?.message??"Invalid data."}`);return result.data;}
