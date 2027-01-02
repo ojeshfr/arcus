@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {estimateOneRepMax,getCompletedSets,calculateMuscleVolume,recommendNextLoad,buildWeeklyVolume,findPersonalRecords} from '../src/features/analytics/engine.ts';
+import {calculateWorkoutTotals} from '../src/features/workouts/model.ts';
+const set=(weight,reps,extra={})=>({weight,reps,completed:true,...extra});
+const workout=(sets)=>({startedAt:'2027-01-01T10:00:00Z',completedAt:'2027-01-01T11:00:00Z',exercises:[{muscle:'Chest',sets}]});
+test('invalid strength measurements cannot contaminate analytics',()=>{const [e]=workout([set(80,8),set(100,1.5),set(Infinity,10),set(50,Infinity)]).exercises;assert.equal(getCompletedSets(e).length,1);assert.equal(calculateMuscleVolume([{exercises:[e]}])[0].volume,640);assert.equal(recommendNextLoad(e).load,80);assert.equal(estimateOneRepMax(100,1.5),0);});
+test('valid decimal loads and high rep work remain',()=>{const [e]=workout([set(62.5,15),set(80,4,{setType:'warmup'}),set(90,5,{completed:false}),set(null,8)]).exercises;assert.equal(getCompletedSets(e).length,1);assert.equal(calculateMuscleVolume([{exercises:[e]}])[0].volume,937.5);assert.equal(estimateOneRepMax(62.5,15),0);});
+test('invalid/empty measurements never poison totals while preserving bodyweight reps',()=>{const w=workout([set(80,8),set(null,10),set(0,5),set(50,1.5),set(Infinity,3),set(70,Infinity),set(60,8,{setType:'warmup'}),set(60,10,{completed:false})]);const t=calculateWorkoutTotals(w);assert.equal(t.sets,6);assert.equal(t.volume,640);assert.ok(Number.isFinite(t.reps));assert.equal(t.reps,26);});
+
+test('legacy values outside existing entry and restore bounds cannot produce absurd stats',()=>{const w=workout([set(2000,10000),set(2000.01,1),set(80,10001),set(Number.MAX_VALUE,2),set(10,Number.MAX_SAFE_INTEGER),set('80',8)]);const [e]=w.exercises;assert.equal(getCompletedSets(e).length,1);assert.equal(calculateWorkoutTotals(w).volume,20000000);assert.equal(calculateWorkoutTotals(w).reps,10011);assert.equal(estimateOneRepMax(Number.MAX_VALUE,2),0);});
+test('weekly volume and personal records share the measurement filter',()=>{const w={...workout([set(80,8),set(100,1.5),set(Infinity,1)]),id:'one',status:'completed'};w.exercises[0]={...w.exercises[0],exerciseId:'bench',name:'Bench'};const weeks=buildWeeklyVolume([w],1,new Date('2027-01-02T12:00:00Z'));assert.equal(weeks[0].volume,640);assert.equal(weeks[0].sessions,1);const prs=findPersonalRecords([w]);assert.equal(prs.length,1);assert.equal(prs[0].weight,80);assert.equal(prs[0].reps,8);});

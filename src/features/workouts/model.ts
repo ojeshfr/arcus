@@ -82,13 +82,31 @@ export function isCardioExercise(exercise: Pick<WorkoutExercise, "trackingType" 
   return exercise.trackingType === "cardio" || (exercise.trackingType === undefined && exercise.muscle?.trim().toLowerCase() === "cardio");
 }
 
+export function isValidPositiveWeight(weight: unknown): weight is number {
+  return typeof weight === "number" && Number.isFinite(weight) && weight > 0 && weight <= 2000;
+}
+
+export function isValidRepCount(reps: unknown): reps is number {
+  return typeof reps === "number" && Number.isSafeInteger(reps) && reps >= 1 && reps <= 10000;
+}
+
+function addFinite(sum: number, delta: number): number {
+  if (!Number.isFinite(delta)) return sum;
+  const next = sum + delta;
+  return Number.isFinite(next) ? next : sum;
+}
+
 export function calculateWorkoutTotals(workout: WorkoutRecord) {
   const sets = workout.exercises.flatMap((exercise) => exercise.sets).filter((set) => set.completed && set.setType !== "warmup");
   const strengthSets = workout.exercises.filter((exercise) => !isCardioExercise(exercise)).flatMap((exercise) => exercise.sets).filter((set) => set.completed && set.setType !== "warmup");
   return {
     sets: sets.length,
-    reps: strengthSets.reduce((sum, set) => sum + (set.reps ?? 0), 0),
-    volume: strengthSets.reduce((sum, set) => sum + (set.weight ?? 0) * (set.reps ?? 0), 0),
+    reps: strengthSets.reduce((sum, set) => (isValidRepCount(set.reps) ? sum + set.reps : sum), 0),
+    volume: strengthSets.reduce((sum, set) => (
+      isValidPositiveWeight(set.weight) && isValidRepCount(set.reps)
+        ? addFinite(sum, set.weight * set.reps)
+        : sum
+    ), 0),
     durationSeconds: (() => {
       if (typeof workout.completedAt !== "string" || typeof workout.startedAt !== "string") return 0;
       const deltaMs = Date.parse(workout.completedAt) - Date.parse(workout.startedAt);

@@ -1,19 +1,25 @@
 import { comparePrDates } from "./pr-date.ts";
-import { calculateWorkoutTotals, isCardioExercise, type WorkoutExercise, type WorkoutRecord } from "../workouts/model.ts";
+import { calculateWorkoutTotals, isCardioExercise, isValidPositiveWeight, isValidRepCount, type WorkoutExercise, type WorkoutRecord } from "../workouts/model.ts";
+
+function addFinite(sum: number, delta: number): number {
+  if (!Number.isFinite(delta)) return sum;
+  const next = sum + delta;
+  return Number.isFinite(next) ? next : sum;
+}
 
 export type OneRepMaxMethod = "epley" | "brzycki";
 
 export function estimateOneRepMax(weight: number, reps: number, method: OneRepMaxMethod = "epley"): number {
-  if (!Number.isFinite(weight) || !Number.isFinite(reps) || weight <= 0 || reps < 1) return 0;
+  if (!isValidPositiveWeight(weight) || !isValidRepCount(reps)) return 0;
   if (reps === 1) return weight;
   if (reps > 12) return 0;
-  if (method === "brzycki") return weight * (36 / (37 - reps));
-  return weight * (1 + reps / 30);
+  const estimate = method === "brzycki" ? weight * (36 / (37 - reps)) : weight * (1 + reps / 30);
+  return Number.isFinite(estimate) ? estimate : 0;
 }
 
 export function getCompletedSets(exercise: WorkoutExercise) {
   if (isCardioExercise(exercise)) return [];
-  return exercise.sets.filter((set) => set.completed && set.setType !== "warmup" && (set.weight ?? 0) > 0 && (set.reps ?? 0) > 0);
+  return exercise.sets.filter((set) => set.completed && set.setType !== "warmup" && isValidPositiveWeight(set.weight) && isValidRepCount(set.reps));
 }
 
 export function calculateEstimatedBest(workouts: WorkoutRecord[], exerciseId: string) {
@@ -47,7 +53,7 @@ export function buildWeeklyVolume(workouts: WorkoutRecord[], count = 12, now = n
     const week = weeks.find((item) => item.start.getTime() === monday.getTime());
     if (week) {
       const totals = calculateWorkoutTotals(workout);
-      week.volume += totals.volume;
+      week.volume = addFinite(week.volume, totals.volume);
       week.sessions += 1;
     }
   }
@@ -58,8 +64,8 @@ export function calculateMuscleVolume(workouts: WorkoutRecord[]) {
   const totals = new Map<string, number>();
   for (const workout of workouts) {
     for (const exercise of workout.exercises) {
-      const volume = getCompletedSets(exercise).reduce((sum, set) => sum + (set.weight ?? 0) * (set.reps ?? 0), 0);
-      if (volume > 0) totals.set(exercise.muscle, (totals.get(exercise.muscle) ?? 0) + volume);
+      const volume = getCompletedSets(exercise).reduce((sum, set) => addFinite(sum, (set.weight ?? 0) * (set.reps ?? 0)), 0);
+      if (volume > 0) totals.set(exercise.muscle, addFinite(totals.get(exercise.muscle) ?? 0, volume));
     }
   }
   return [...totals.entries()].map(([muscle, volume]) => ({ muscle, volume })).sort((a, b) => b.volume - a.volume);
