@@ -28,11 +28,17 @@ export function lastWorkingMeasurements(exercise: WorkoutExercise): Partial<Logg
 }
 
 /** Latest valid session by date, independent of import order; warm-ups match warm-ups. */
-export function previousExercises(history: WorkoutRecord[]) {
+export function previousExercises(history: WorkoutRecord[], now: number = Date.now()) {
   const result = new Map<string, WorkoutExercise>();
-  const sessions = history.filter(workout => workout.status === "completed" && workout.completedAt && Number.isFinite(Date.parse(workout.completedAt)))
-    .sort((a, b) => Date.parse(b.completedAt!) - Date.parse(a.completedAt!));
-  for (const workout of sessions) for (const exercise of workout.exercises) {
+  if (!Number.isFinite(now)) return result;
+  const sessions: { workout: WorkoutRecord; completedAt: number }[] = [];
+  for (const workout of history) {
+    if (workout.status !== "completed" || !workout.completedAt) continue;
+    const completedAt = Date.parse(workout.completedAt);
+    if (Number.isFinite(completedAt) && completedAt <= now) sessions.push({ workout, completedAt });
+  }
+  sessions.sort((a, b) => b.completedAt - a.completedAt);
+  for (const { workout } of sessions) for (const exercise of workout.exercises) {
     if (!result.has(exercise.exerciseId) && exercise.sets.some(set => set.completed && !setEntryError(set, exercise))) result.set(exercise.exerciseId, exercise);
   }
   return result;

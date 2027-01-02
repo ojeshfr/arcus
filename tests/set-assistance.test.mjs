@@ -67,3 +67,33 @@ test("previous rows match ordinal within set type, so new warm-ups cannot shift 
   assert.equal(previousMatchingSet(current, "w2", previous), null);
   assert.equal(previousMatchingSet(current, "third", previous), null);
 });
+
+test("previous exercise suggestions exclude future-dated completed sessions", () => {
+  const history = [
+    {id:"future",status:"completed",completedAt:"2099-01-01T12:00:00Z",exercises:[exercise([{...logged,weight:999}])]},
+    {id:"past",status:"completed",completedAt:"2026-01-01T12:00:00Z",exercises:[exercise([{...logged,weight:70}])]}
+  ];
+  const before=JSON.stringify(history);
+  assert.equal(previousExercises(history).get("bench").sets[0].weight,70);
+  assert.equal(JSON.stringify(history),before);
+});
+
+test("future-only exercise history produces no previous suggestion", () => {
+  const history=[{status:"completed",completedAt:"2099-01-01T12:00:00Z",exercises:[exercise([logged])]}];
+  assert.equal(previousExercises(history).size,0);
+});
+
+test("previous suggestions use exact inclusive instant boundaries, irrespective of timestamp offset", () => {
+  const now=Date.parse("2027-01-02T00:44:06.500Z");
+  const record=(completedAt,weight,status="completed") => ({status,completedAt,exercises:[exercise([{...logged,weight}])]});
+  const exact=record("2027-01-02T06:14:06.500+05:30",70);
+  const earlier=record("2027-01-02T00:44:06.499Z",65);
+  const later=record("2027-01-02T00:44:06.501Z",999);
+  const invalid=record("invalid",1000);
+  const active=record("2027-01-02T00:44:06.500Z",777,"active");
+  const history=[later,earlier,invalid,exact,active];
+  for(const rows of [history,[...history].reverse()]) assert.equal(previousExercises(rows,now).get("bench").sets[0].weight,70);
+  assert.equal(previousExercises([later,invalid],now).size,0);
+  assert.equal(previousExercises(history,NaN).size,0);
+  assert.equal(previousExercises(history,Infinity).size,0);
+});
