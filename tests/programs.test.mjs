@@ -23,7 +23,8 @@ test('rotation ignores future completion timestamps when choosing the next sessi
  for (const future of ['2027-01-03T10:00:00Z','2027-01-02T10:00:01Z']) {
   const s=programSchedule(p,enrollment,now,[complete(future)]); assert.equal(s.completedSessions,0); assert.equal(s.day.id,p.days[0].id); assert.equal(s.finished,false);
  }
- const history=[complete('2027-01-02T09:59:59Z'),complete(now.toISOString()),complete('2027-01-02T10:00:01Z'),complete('not-a-date'),complete('2027-01-02T09:00:00Z',{programId:'other'}),complete('2027-01-02T09:00:00Z',{status:'draft'}),complete('2026-12-31T23:59:59Z')];
+ const beforeLocalStart=new Date(2026,11,31,23,59,59).toISOString();
+ const history=[complete('2027-01-02T09:59:59Z'),complete(now.toISOString()),complete('2027-01-02T10:00:01Z'),complete('not-a-date'),complete('2027-01-02T09:00:00Z',{programId:'other'}),complete('2027-01-02T09:00:00Z',{status:'draft'}),complete(beforeLocalStart)];
  const actual=programSchedule(p,enrollment,now,history); assert.equal(actual.completedSessions,2); assert.equal(actual.day.id,p.days[2].id);
 });
 test('multi-week rotation repeats its template through the full declared duration',()=>{
