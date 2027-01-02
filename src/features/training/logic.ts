@@ -16,7 +16,13 @@ export function weekStartDate(date: Date, weekStart: "monday" | "sunday" = "mond
   return start;
 }
 export function consistency(workouts: WorkoutRecord[], now = new Date(), weekStart: "monday" | "sunday" = "monday") {
-  const days = new Set(workouts.filter((w) => w.status === "completed" && w.completedAt && Date.parse(w.completedAt) <= now.getTime()).map((w) => dateKey(new Date(w.completedAt!))));
+  const nowMs = now.getTime();
+  if (!Number.isFinite(nowMs)) return { streak: 0, weeklyStreak: 0, lastSeven: 0, thisWeek: 0 };
+  const days = new Set(workouts.flatMap((w) => {
+    if (w.status !== "completed" || !w.completedAt) return [];
+    const ts = parsePrDate(w.completedAt);
+    return ts != null && Number.isFinite(ts) && ts <= nowMs ? [dateKey(new Date(ts))] : [];
+  }));
   const cursor = new Date(now); cursor.setHours(0, 0, 0, 0);
   if (!days.has(dateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
   let streak = 0;
