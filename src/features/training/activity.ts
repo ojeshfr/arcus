@@ -1,5 +1,6 @@
 import { calculateWorkoutTotals, isCardioExercise, type WorkoutRecord } from "../workouts/model.ts";
 import { calculateOneRepMax } from "../../lib/fitness-calc.ts";
+import { parsePrDate } from "../analytics/pr-date.ts";
 
 export type DayActivity = {
   date: string;
@@ -33,13 +34,34 @@ export function buildWorkoutActivity(workouts: WorkoutRecord[], year: number): D
   const days = new Map<string, DayActivity>();
   const records = new Map<string, number>();
   const recordDays = new Set<string>();
-  const sorted = [...workouts]
-    .filter((workout) => workout.status === "completed" && workout.completedAt && new Date(workout.completedAt).getUTCFullYear() <= year && Date.parse(workout.completedAt) <= Date.now())
-    .sort((a, b) => a.completedAt!.localeCompare(b.completedAt!));
+  const now = Date.now();
+  const eligible: Array<{
+    workout: WorkoutRecord;
+    completedAt: string;
+    timestamp: number;
+    utcYear: number;
+  }> = [];
 
-  for (const workout of sorted) {
-    const date = activityDateKey(workout.completedAt!);
-    const belongsToYear = new Date(workout.completedAt!).getUTCFullYear() === year;
+  for (const workout of workouts) {
+    if (workout.status !== "completed" || !workout.completedAt) continue;
+    const timestamp = parsePrDate(workout.completedAt);
+    if (timestamp === null || timestamp > now) continue;
+    const utcYear = new Date(timestamp).getUTCFullYear();
+    if (utcYear > year) continue;
+    eligible.push({ workout, completedAt: workout.completedAt, timestamp, utcYear });
+  }
+
+  const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+  eligible.sort(
+    (a, b) =>
+      a.timestamp - b.timestamp ||
+      compareText(a.workout.id, b.workout.id) ||
+      compareText(a.completedAt, b.completedAt)
+  );
+
+  for (const { workout, completedAt, utcYear } of eligible) {
+    const date = activityDateKey(completedAt);
+    const belongsToYear = utcYear === year;
     if (belongsToYear) {
       const day = days.get(date) ?? { date, count: 0, totalVolume: 0, titles: [], workoutIds: [] };
       day.count += 1;
