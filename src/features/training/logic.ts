@@ -42,7 +42,7 @@ export function nextLoad(history: WorkoutExercise[], rule: ProgressionRule) {
   const okSet=(s:WorkoutExercise["sets"][number])=>typeof s.completed==="boolean"&&(s.weight===null||num(s.weight))&&(s.reps==null?!s.completed:num(s.reps,true));
   const previous = history[0];
   const sets = previous ? working(previous) : [];
-  const complete = sets.filter((s) => okSet(s)&&s.completed&&num(s.weight)&&num(s.reps,true)&&s.reps>0);
+  const complete = sets.filter((s) => okSet(s)&&s.completed&&num(s.weight)&&num(s.reps,true));
   const load = complete.length ? Math.max(...complete.map(s=>s.weight as number)) : null;
   const reps=num(rule.repMin,true)&&rule.repMin>0?rule.repMin:(complete[0]?.reps??1);
   const hold=()=>({load,reps,change:0});
