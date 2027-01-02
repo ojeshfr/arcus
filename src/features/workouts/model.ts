@@ -89,8 +89,10 @@ export function calculateWorkoutTotals(workout: WorkoutRecord) {
     sets: sets.length,
     reps: strengthSets.reduce((sum, set) => sum + (set.reps ?? 0), 0),
     volume: strengthSets.reduce((sum, set) => sum + (set.weight ?? 0) * (set.reps ?? 0), 0),
-    durationSeconds: workout.completedAt
-      ? Math.max(0, Math.round((Date.parse(workout.completedAt) - Date.parse(workout.startedAt)) / 1000))
-      : 0,
+    durationSeconds: (() => {
+      if (typeof workout.completedAt !== "string" || typeof workout.startedAt !== "string") return 0;
+      const deltaMs = Date.parse(workout.completedAt) - Date.parse(workout.startedAt);
+      return Number.isFinite(deltaMs) ? Math.max(0, Math.round(deltaMs / 1000)) : 0;
+    })(),
   };
 }
