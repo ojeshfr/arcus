@@ -19,6 +19,11 @@ export function filterPickerExercises(catalog: Exercise[], preferences: PickerPr
       && (filters.collection !== "recent" || recent(preference));
   }).sort((a, b) => {
     const left = byId.get(a.id), right = byId.get(b.id);
+    if (filters.collection === "recent") {
+      return Date.parse(right?.usedAt ?? "") - Date.parse(left?.usedAt ?? "")
+        || (right?.useCount ?? 0) - (left?.useCount ?? 0)
+        || a.name.localeCompare(b.name);
+    }
     const rank = (preference?: PickerPreference) => recent(preference) ? 0 : preference?.favorite ? 1 : preference?.useCount ? 2 : 3;
     return rank(left) - rank(right) || (right?.useCount ?? 0) - (left?.useCount ?? 0) || a.name.localeCompare(b.name);
   });
